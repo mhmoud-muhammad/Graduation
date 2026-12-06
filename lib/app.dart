@@ -28,8 +28,9 @@ class DawaiApp extends StatelessWidget {
 
 /// تظهر إذا لم يتم ربط التطبيق بمشروع Firebase بعد.
 class SetupRequiredApp extends StatelessWidget {
-  const SetupRequiredApp({super.key, required this.error});
+  const SetupRequiredApp({super.key, required this.error, this.onRetry});
   final String error;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -70,6 +71,14 @@ class SetupRequiredApp extends StatelessWidget {
                       fontSize: 12,
                     ),
                   ),
+                  if (onRetry != null) ...[
+                    const SizedBox(height: 20),
+                    FilledButton.icon(
+                      onPressed: onRetry,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('إعادة المحاولة'),
+                    ),
+                  ],
                 ],
               ),
             ),
