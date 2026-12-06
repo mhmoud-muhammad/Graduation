@@ -1,5 +1,0 @@
-{
-  // لا تعرض رسائل "x.x.x available" عند تشغيل pub get تلقائياً
-  "dart.runPubGetOnPubspecChanges": "never",
-  "dart.flutterRunAdditionalArgs": ["--android-skip-build-dependency-validation"]
-}

@@ -19,16 +19,6 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
-// إخفاء تنبيهات وملاحظات Java الصادرة من داخل المكتبات (geolocator, firestore...)
-// مثل "source value 8 is obsolete" و "uses or overrides a deprecated API".
-subprojects {
-    tasks.withType<JavaCompile>().configureEach {
-        options.compilerArgs.addAll(
-            listOf("-Xlint:-options", "-Xlint:-deprecation", "-Xlint:-unchecked", "-XDsuppressNotes"),
-        )
-    }
-}
-
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }

@@ -1,7 +1,6 @@
 {
   // إعدادات زر Run في VS Code.
   // الإعداد الأول (release) هو الافتراضي لأنه يعمل بسلاسة على هواتف Huawei.
-  // خيار إخفاء تنبيهات إصدار Gradle موجود في .vscode/settings.json.
   "version": "0.2.0",
   "configurations": [
     {
