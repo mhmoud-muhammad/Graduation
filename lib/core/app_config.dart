@@ -9,6 +9,18 @@ abstract final class AppConfig {
     defaultValue: 'gemini-3.5-flash-lite',
   );
 
+  /// رمز تصحيح App Check (Debug token) لـ Firebase AI Logic (البحث بالصورة).
+  ///
+  /// لا يُكتب في الكود (الريبو عام). يُمرَّر وقت البناء من ملف محلي:
+  ///   flutter run --dart-define-from-file=dart_defines.json
+  /// والملف dart_defines.json (غير مرفوع على الريبو) يحتوي:
+  ///   {"APP_CHECK_DEBUG_TOKEN": "<الرمز المسجَّل في Firebase Console>"}
+  /// ويُسجَّل نفس الرمز في: App Check ← Apps ← dawai (android) ← ⋮ ←
+  /// Manage debug tokens ← Add debug token.
+  static const String appCheckDebugToken = String.fromEnvironment(
+    'APP_CHECK_DEBUG_TOKEN',
+  );
+
   /// رمز العملة المعروض بجانب الأسعار (جنيه سوداني).
   static const String currency = 'ج.س';
 

@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'app.dart';
+import 'core/app_config.dart';
 import 'core/app_theme.dart';
 import 'firebase_options.dart';
 import 'widgets/common.dart';
@@ -35,10 +37,27 @@ class _BootstrapAppState extends State<BootstrapApp> {
   late Future<void> _init = _initialize();
 
   Future<void> _initialize() async {
-    if (Firebase.apps.isNotEmpty) return;
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    ).timeout(const Duration(seconds: 20));
+    if (Firebase.apps.isEmpty) {
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      ).timeout(const Duration(seconds: 20));
+    }
+    // App Check بمزوّد التصحيح حتى يقبل Firebase AI Logic طلبات البحث بالصورة
+    // (التطبيق يُثبَّت من خارج متجر Play فلا يصلح Play Integrity).
+    // لا يوقف التطبيق إن فشل؛ يتأثر البحث بالصورة فقط.
+    try {
+      const token = AppConfig.appCheckDebugToken;
+      await FirebaseAppCheck.instance.activate(
+        providerAndroid: AndroidDebugProvider(
+          debugToken: token.isEmpty ? null : token,
+        ),
+        providerApple: AppleDebugProvider(
+          debugToken: token.isEmpty ? null : token,
+        ),
+      );
+    } catch (e) {
+      debugPrint('DAWAI APP CHECK ERROR: $e');
+    }
   }
 
   @override
