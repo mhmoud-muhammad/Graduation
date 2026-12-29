@@ -46,6 +46,7 @@
 | FR-14 | عرض النتائج (الصيدلية، السعر، الكمية، الشكل الصيدلاني) أو رسالة عدم الوجود/عدم التوفر | `screens/user/search_results_screen.dart` |
 | FR-15 | طلب إذن الموقع والترتيب حسب القرب، والعرض دون ترتيب عند الرفض | `screens/user/search_flow.dart`, `services/offer_ranking.dart` |
 | FR-16 | عرض الصيدليات على الخريطة | `screens/user/map_screen.dart` |
+| FR-17 | لوحة تحكم مدير النظام: قبول طلبات تسجيل الصيدليات أو رفضها (مع سبب)، وعرض المقبولة والمرفوضة. لا تظهر الصيدلية في البحث ولا تُضاف إليها أدوية قبل الموافقة | `screens/admin/admin_dashboard_screen.dart`, `screens/admin/pharmacy_review_screen.dart` |
 
 | الرمز | المتطلب غير الوظيفي | التنفيذ |
 |---|---|---|
@@ -78,13 +79,14 @@ lib/
 
 | المجموعة | المعرّف | الحقول |
 |---|---|---|
-| `users` | UID من Auth | `userId, name, email, phone, userType (user/pharmacist), createdAt` |
-| `pharmacies` | تلقائي | `pharmacyId, ownerId, pharmacyName, address, phone, latitude, longitude, updatedAt` |
+| `users` | UID من Auth | `userId, name, email, phone, userType (user/pharmacist/admin), createdAt` |
+| `pharmacies` | تلقائي | `pharmacyId, ownerId, pharmacyName, address, phone, latitude, longitude, status (pending/approved/rejected), rejectReason, reviewedBy, reviewedAt, createdAt, updatedAt` |
 | `medicines` | تلقائي | `medicineId, tradeName, scientificName, pharmaceuticalForm` + حقلان تقنيان للبحث: `searchKeys, identityKey` |
 | `availability` | `{pharmacyId}_{medicineId}` | `availabilityId, medicineId, pharmacyId, price, quantity, updatedAt` |
 
 **العلاقات (ERD):**
 - «يدير»: الصيدلي (`userType = pharmacist`) ← صيدلية أو أكثر عبر `ownerId` (واحد إلى متعدد).
+- «يراجع»: مدير النظام (`userType = admin`) ← يقبل الصيدليات أو يرفضها عبر `reviewedBy` و`status` (واحد إلى متعدد).
 - «تسجل توفر»: الصيدلية ← سجلات توفر متعددة عبر `pharmacyId`.
 - «متوفر في»: الدواء ← سجلات توفر في صيدليات مختلفة عبر `medicineId`.
 
@@ -169,9 +171,14 @@ flutter build apk --release
 ```
 
 ### 7) تجربة النظام
+0. **حساب المدير** (مرة واحدة): أنشئ حساباً عادياً من التطبيق، ثم في Firebase Console ←
+   Firestore ← `users` ← وثيقة هذا الحساب ← غيّر الحقل `userType` إلى `admin`.
+   لا يمكن إنشاء حساب مدير من التطبيق نفسه.
 1. أنشئ حساباً بنوع **صيدلي** ← يعود التطبيق لشاشة الدخول ← سجّل الدخول.
-2. «بيانات الصيدلية» ← أدخل الاسم وحدد الموقع ← **تسجيل**.
-3. «إضافة دواء» (مثال: `Panadol` / `Paracetamol` / السعر 15 / الكمية 50 / أقراص).
+2. «بيانات الصيدلية» ← أدخل الاسم وحدد الموقع ← **تسجيل** ← تصبح الصيدلية «قيد المراجعة».
+   - ادخل بحساب المدير ← «طلبات تسجيل الصيدليات» ← **قبول** (أو **رفض** مع سبب يظهر للصيدلي،
+     ويستطيع الصيدلي تعديل البيانات لإعادة إرسالها).
+3. بعد القبول: «إضافة دواء» (مثال: `Panadol` / `Paracetamol` / السعر 15 / الكمية 50 / أقراص).
 4. سجّل الخروج وأنشئ حساباً بنوع **مستخدم** ← «البحث بالكتابة» ← اكتب `pana` أو `باراسيتامول`،
    أو «البحث بالصورة» وصوّر العبوة ← اسمح بالوصول للموقع لترتيب الصيدليات حسب الأقرب.
 

@@ -59,4 +59,18 @@ abstract final class Msg {
   static const needPharmacy = 'سجّل بيانات الصيدلية أولاً';
   static const notInPharmacy =
       'هذا الدواء غير موجود في قائمة الصيدلية لذا لا يمكن تعديله أو حذفه';
+
+  // ------------------------------------------------- موافقة المدير
+  static const pharmacySubmitted =
+      'تم إرسال طلب تسجيل الصيدلية إلى مدير النظام، ستُفعَّل بعد الموافقة';
+  static const pharmacyPending =
+      'الصيدلية قيد مراجعة مدير النظام، لا يمكن إضافة الأدوية أو تعديلها '
+      'قبل الموافقة عليها';
+  static const pharmacyRejected =
+      'رفض مدير النظام هذه الصيدلية. عدّل بياناتها من «بيانات الصيدلية» '
+      'لإعادة إرسالها للمراجعة';
+  static const approveConfirm =
+      'هل تريد قبول هذه الصيدلية؟ ستظهر للمستخدمين في نتائج البحث.';
+  static const approved = 'تم قبول الصيدلية';
+  static const rejected = 'تم رفض الصيدلية';
 }

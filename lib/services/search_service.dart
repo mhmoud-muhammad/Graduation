@@ -51,6 +51,8 @@ class SearchService {
     final pharmacies = await _pharmacies.getByIds(
       availability.map((a) => a.pharmacyId),
     );
+    // لا تظهر للمستخدمين إلا الصيدليات التي وافق عليها المدير.
+    pharmacies.removeWhere((_, p) => !p.isApproved);
     return RawSearch(meds, availability, pharmacies);
   }
 

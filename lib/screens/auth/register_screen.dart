@@ -154,7 +154,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    for (final t in UserType.values) ...[
+                    for (final t in UserType.selfRegister) ...[
                       Expanded(
                         child: _TypeChip(
                           type: t,
@@ -162,7 +162,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           onTap: () => setState(() => _type = t),
                         ),
                       ),
-                      if (t != UserType.values.last) const SizedBox(width: 14),
+                      if (t != UserType.selfRegister.last)
+                        const SizedBox(width: 14),
                     ],
                   ],
                 ),

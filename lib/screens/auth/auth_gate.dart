@@ -5,6 +5,7 @@ import '../../core/app_theme.dart';
 import '../../models/app_user.dart';
 import '../../services/services.dart';
 import '../../widgets/common.dart';
+import '../admin/admin_dashboard_screen.dart';
 import '../pharmacist/dashboard_screen.dart';
 import '../user/home_screen.dart';
 import 'login_screen.dart';
@@ -34,6 +35,7 @@ class AuthGate extends StatelessWidget {
             final profile = snap.data;
             // أثناء إنشاء الحساب قد تصل حالة الدخول قبل حفظ وثيقة المستخدم.
             if (profile == null) return const _Splash(showSignOut: true);
+            if (profile.isAdmin) return AdminDashboard(user: profile);
             return profile.isPharmacist
                 ? PharmacistDashboard(user: profile)
                 : HomeScreen(user: profile);

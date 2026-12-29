@@ -5,6 +5,9 @@ rules_version = '2';
 // - كل مستخدم مسجل يقرأ الصيدليات والأدوية والتوفر (للبحث).
 // - الصيدلي فقط يكتب بيانات صيدلياته وسجلات التوفر الخاصة بها.
 // - المستخدم العادي لا يستطيع تعديل بيانات الصيدليات أو الأدوية.
+// - الصيدلية الجديدة تُسجَّل «قيد المراجعة» ولا يقبلها أو يرفضها إلا مدير النظام،
+//   ولا تُضاف إليها أدوية قبل القبول. حساب المدير يُعيَّن يدوياً من Firebase Console
+//   (userType = 'admin') ولا يمكن إنشاؤه من التطبيق.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -14,10 +17,21 @@ service cloud.firestore {
       return signedIn()
         && get(/databases/$(database)/documents/users/$(uid())).data.userType == 'pharmacist';
     }
+    function isAdmin() {
+      return signedIn()
+        && get(/databases/$(database)/documents/users/$(uid())).data.userType == 'admin';
+    }
+    // الصيدليات المسجلة قبل ميزة الموافقة ليس لها حقل status فتُعدّ مقبولة.
+    function statusOf(d) { return d.get('status', 'approved'); }
     function ownsPharmacy(pharmacyId) {
       return isPharmacist()
         && exists(/databases/$(database)/documents/pharmacies/$(pharmacyId))
         && get(/databases/$(database)/documents/pharmacies/$(pharmacyId)).data.ownerId == uid();
+    }
+    // إضافة الأدوية وتعديلها مسموحة فقط في صيدلية وافق عليها المدير.
+    function ownsApprovedPharmacy(pharmacyId) {
+      return ownsPharmacy(pharmacyId)
+        && statusOf(get(/databases/$(database)/documents/pharmacies/$(pharmacyId)).data) == 'approved';
     }
     function validPharmacy(d) {
       return d.ownerId == uid()
@@ -32,7 +46,8 @@ service cloud.firestore {
 
     // المستخدمون: كل مستخدم يقرأ ويكتب وثيقته فقط، ولا يمكن تغيير نوع الحساب.
     match /users/{userId} {
-      allow read: if signedIn() && uid() == userId;
+      // المدير يقرأ بيانات أصحاب الصيدليات لمراجعة الطلبات.
+      allow read: if signedIn() && (uid() == userId || isAdmin());
       allow create: if signedIn() && uid() == userId
         && request.resource.data.userId == userId
         && request.resource.data.userType in ['user', 'pharmacist']
@@ -48,10 +63,25 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if isPharmacist()
         && request.resource.data.pharmacyId == pharmacyId
+        && request.resource.data.status == 'pending'
+        && !request.resource.data.keys().hasAny(['reviewedBy', 'reviewedAt', 'rejectReason'])
         && validPharmacy(request.resource.data);
+      // الصيدلي يعدّل بيانات صيدليته دون حقول المراجعة؛ ويستطيع فقط إعادة
+      // إرسال صيدلية مرفوضة للمراجعة (rejected → pending).
       allow update: if isPharmacist()
         && resource.data.ownerId == uid()
-        && validPharmacy(request.resource.data);
+        && validPharmacy(request.resource.data)
+        && !request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['ownerId', 'reviewedBy', 'reviewedAt'])
+        && (statusOf(request.resource.data) == statusOf(resource.data)
+            || (statusOf(resource.data) == 'rejected'
+                && request.resource.data.status == 'pending'));
+      // المدير يقبل الصيدلية أو يرفضها فقط، ولا يغيّر بياناتها.
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['status', 'rejectReason', 'reviewedBy', 'reviewedAt'])
+        && request.resource.data.status in ['approved', 'rejected']
+        && request.resource.data.reviewedBy == uid();
       allow delete: if isPharmacist() && resource.data.ownerId == uid();
     }
 
@@ -72,10 +102,10 @@ service cloud.firestore {
     // توفر الأدوية: الصيدلي يدير سجلات صيدلياته فقط.
     match /availability/{availabilityId} {
       allow read: if signedIn();
-      allow create: if ownsPharmacy(request.resource.data.pharmacyId)
+      allow create: if ownsApprovedPharmacy(request.resource.data.pharmacyId)
         && availabilityId == request.resource.data.pharmacyId + '_' + request.resource.data.medicineId
         && validStock(request.resource.data);
-      allow update: if ownsPharmacy(resource.data.pharmacyId)
+      allow update: if ownsApprovedPharmacy(resource.data.pharmacyId)
         && request.resource.data.pharmacyId == resource.data.pharmacyId
         && request.resource.data.medicineId == resource.data.medicineId
         && validStock(request.resource.data);

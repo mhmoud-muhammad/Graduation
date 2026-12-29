@@ -119,7 +119,10 @@ class _PharmacyInfoScreenState extends State<PharmacyInfoScreen> {
         if (isNew) {
           saved = await Services.I.pharmacies.create(data);
         } else {
-          await Services.I.pharmacies.update(data);
+          await Services.I.pharmacies.update(
+            data,
+            current: widget.pharmacy!.status,
+          );
           saved = data;
         }
       },
@@ -129,7 +132,12 @@ class _PharmacyInfoScreenState extends State<PharmacyInfoScreen> {
     if (!mounted) return;
     setState(() => _saving = false);
     if (ok) {
-      showSnack(context, Msg.savedSuccess);
+      final resubmitted =
+          isNew || widget.pharmacy!.status == PharmacyStatus.rejected;
+      showSnack(
+        context,
+        resubmitted ? Msg.pharmacySubmitted : Msg.savedSuccess,
+      );
       Navigator.pop(context, saved);
     }
   }

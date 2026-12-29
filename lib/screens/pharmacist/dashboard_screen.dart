@@ -60,10 +60,24 @@ class _PharmacistDashboardState extends State<PharmacistDashboard> {
     }
   }
 
-  void _requirePharmacy(Pharmacy? p, Widget Function(Pharmacy) page) {
+  void _requirePharmacy(
+    Pharmacy? p,
+    Widget Function(Pharmacy) page, {
+    bool needsApproval = false,
+  }) {
     if (p == null) {
       showSnack(context, Msg.needPharmacy, error: true);
       _openInfo(null);
+      return;
+    }
+    if (needsApproval && !p.isApproved) {
+      showSnack(
+        context,
+        p.status == PharmacyStatus.rejected
+            ? Msg.pharmacyRejected
+            : Msg.pharmacyPending,
+        error: true,
+      );
       return;
     }
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => page(p)));
@@ -114,6 +128,8 @@ class _PharmacistDashboardState extends State<PharmacistDashboard> {
                         current: current,
                         onChanged: (id) => setState(() => _currentId = id),
                       ),
+                    if (current != null && !current.isApproved)
+                      PharmacyStatusBanner(pharmacy: current),
                     const SizedBox(height: 10),
                     MenuCard(
                       tinted: true,
@@ -129,6 +145,7 @@ class _PharmacistDashboardState extends State<PharmacistDashboard> {
                       onTap: () => _requirePharmacy(
                         current,
                         (p) => AddMedicineScreen(pharmacy: p),
+                        needsApproval: true,
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -139,6 +156,7 @@ class _PharmacistDashboardState extends State<PharmacistDashboard> {
                       onTap: () => _requirePharmacy(
                         current,
                         (p) => UpdateMedicineScreen(pharmacy: p),
+                        needsApproval: true,
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -209,11 +227,76 @@ class _PharmacySwitcher extends StatelessWidget {
         ),
         items: [
           for (final p in pharmacies)
-            DropdownMenuItem(value: p.pharmacyId, child: Text(p.pharmacyName)),
+            DropdownMenuItem(
+              value: p.pharmacyId,
+              child: Text(
+                p.isApproved
+                    ? p.pharmacyName
+                    : '${p.pharmacyName} (${p.status.label})',
+              ),
+            ),
         ],
         onChanged: (v) {
           if (v != null) onChanged(v);
         },
+      ),
+    );
+  }
+}
+
+/// تنبيه بحالة الصيدلية عندما لا تكون مقبولة بعد.
+class PharmacyStatusBanner extends StatelessWidget {
+  const PharmacyStatusBanner({super.key, required this.pharmacy});
+  final Pharmacy pharmacy;
+
+  @override
+  Widget build(BuildContext context) {
+    final st = pharmacy.status;
+    final rejected = st == PharmacyStatus.rejected;
+    return Container(
+      margin: const EdgeInsets.only(top: 8, bottom: 4),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: st.color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: st.color.withValues(alpha: 0.6)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(st.icon, color: st.color, size: 30),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'حالة الصيدلية: ${st.label}',
+                  style: TextStyle(
+                    color: st.color,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  rejected ? Msg.pharmacyRejected : Msg.pharmacyPending,
+                  style: const TextStyle(color: AppColors.navy, height: 1.5),
+                ),
+                if (rejected && pharmacy.rejectReason != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'سبب الرفض: ${pharmacy.rejectReason}',
+                    style: const TextStyle(
+                      color: AppColors.danger,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
