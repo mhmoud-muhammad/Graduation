@@ -38,8 +38,8 @@
 | FR-04 | البحث بالاسم العلمي أو التجاري | `screens/user/text_search_screen.dart` |
 | FR-05/06/07 | صورة العبوة أو الروشتة من المعرض، أو تصوير العبوة بالكاميرا | `screens/user/image_search_screen.dart` |
 | FR-08 | تسجيل بيانات الصيدلية وموقعها وتعديلها وحذفها (بموافقة المدير) | `screens/pharmacist/pharmacy_info_screen.dart` |
-| FR-09 | إضافة دواء بالاسم العلمي والتجاري والسعر والكمية والشكل الصيدلاني وتاريخ الصلاحية | `screens/pharmacist/add_medicine_screen.dart` |
-| FR-10 | تعديل سعر الدواء وكميته وتاريخ صلاحيته (كل تعديل يُحفظ سجلاً جديداً في `history`) | `screens/pharmacist/update_medicine_screen.dart` |
+| FR-09 | إضافة دواء بالاسم العلمي والتجاري والسعر والكمية والشكل الصيدلاني وتاريخ الإنتاج وتاريخ انتهاء الصلاحية (الانتهاء بعد الإنتاج، والإنتاج ليس في المستقبل) | `screens/pharmacist/add_medicine_screen.dart` |
+| FR-10 | تعديل سعر الدواء وكميته وتاريخي إنتاجه وانتهائه (كل تعديل يُحفظ سجلاً جديداً في `history`) | `screens/pharmacist/update_medicine_screen.dart` |
 | FR-11 | حذف دواء بعد تأكيد العملية | `screens/pharmacist/update_medicine_screen.dart` |
 | FR-12 | عرض أدوية الصيدلية مع البحث فيها، وتاريخ الصلاحية بالأحمر للمنتهي | `screens/pharmacist/my_medicines_screen.dart` |
 | FR-13 | تحليل الصورة بـ Gemini ومطابقتها مع الأدوية | `services/gemini_service.dart`, `SearchService.findByAnalysis` |
@@ -84,8 +84,8 @@ lib/
 | `pharmacies` | تلقائي | `pharmacyId, ownerId, pharmacyName, address, phone, latitude, longitude, status (pending/approved/rejected), rejectReason, pendingChange {type: update/delete, data, requestedAt}, changeRejectReason, reviewedBy, reviewedAt, createdAt, updatedAt` |
 | `deletedAccounts` | UID | الحسابات التي حذفها المدير: `userId, email, userType, deletedBy, deletedAt` |
 | `medicines` | تلقائي | `medicineId, tradeName, scientificName, pharmaceuticalForm` + حقلان تقنيان للبحث: `searchKeys, identityKey` |
-| `availability` | `{pharmacyId}_{medicineId}` | `availabilityId, medicineId, pharmacyId, price, quantity, expiryDate, updatedAt` |
-| `availability/{id}/history` | تلقائي | سجل لكل إضافة/تعديل: `action, price, quantity, expiryDate, changedAt` |
+| `availability` | `{pharmacyId}_{medicineId}` | `availabilityId, medicineId, pharmacyId, price, quantity, productionDate, expiryDate, updatedAt` |
+| `availability/{id}/history` | تلقائي | سجل لكل إضافة/تعديل: `action, price, quantity, productionDate, expiryDate, changedAt` |
 
 **العلاقات (ERD):**
 - «يدير»: الصيدلي (`userType = pharmacist`) ← صيدلية أو أكثر عبر `ownerId` (واحد إلى متعدد).
@@ -177,7 +177,7 @@ flutter build apk --release
 - **حساب المدير:** أنشئ حساباً عادياً من التطبيق، ثم في Firebase Console ← Firestore ← `users` ←
   وثيقة هذا الحساب ← غيّر `userType` إلى `admin`. لا يمكن إنشاء حساب مدير من التطبيق.
 - **بيانات قديمة (اختياري):** الصيدليات والحسابات التي ليس لها `status` / `accountStatus` تُعامل
-  كمقبولة. أضف `expiryDate` (نوع timestamp) لسجلات `availability` القديمة؛ السجل بدون تاريخ
+  كمقبولة. أضف `productionDate` و`expiryDate` (نوع timestamp) لسجلات `availability` القديمة؛ السجل بدون تاريخ
   يظهر «غير محدد»، ولا يمكن حفظ تعديله إلا بعد تحديد التاريخ.
 - **نشر القواعد بعد تجربتها** (الخطوة 4): جرّبها أولاً على المحاكي:
   ```
@@ -194,7 +194,7 @@ flutter build apk --release
 2. ادخل بحساب المدير ← «طلبات حسابات الصيادلة» ← **قبول** (مرة واحدة).
 3. ادخل بحساب الصيدلي ← «بيانات الصيدلية» ← أدخل الاسم وحدد الموقع ← **تسجيل** ←
    الصيدلية «قيد المراجعة» ← المدير ← «طلبات تسجيل الصيدليات» ← **قبول**.
-4. «إضافة دواء» (مثال: `Panadol` / `Paracetamol` / السعر 15 / الكمية 50 / أقراص / تاريخ الصلاحية).
+4. «إضافة دواء» (مثال: `Panadol` / `Paracetamol` / السعر 15 / الكمية 50 / أقراص / تاريخ الإنتاج وتاريخ الانتهاء).
 5. تعديل الصيدلية المقبولة أو حذفها يُرسل طلباً يظهر للمدير في «طلبات تعديل وحذف الصيدليات»
    مع مقارنة البيانات، ولا يتغير شيء قبل موافقته.
 6. سجّل الخروج وأنشئ حساباً بنوع **مستخدم** ← «البحث بالكتابة» ← اكتب `pana` أو `باراسيتامول`،

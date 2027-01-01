@@ -270,8 +270,15 @@ class _StockCard extends StatelessWidget {
                 m.pharmaceuticalForm,
               ),
               row(
-                Icons.event,
-                'تاريخ الصلاحية',
+                Icons.factory_outlined,
+                'تاريخ الإنتاج',
+                a.productionDate == null
+                    ? 'غير محدد'
+                    : Fmt.day(a.productionDate),
+              ),
+              row(
+                Icons.event_busy_outlined,
+                'تاريخ الانتهاء',
                 a.expiryDate == null
                     ? 'غير محدد'
                     : '${Fmt.day(a.expiryDate)}'

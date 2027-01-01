@@ -48,7 +48,9 @@ service cloud.firestore {
     function validStock(d) {
       return d.price is number && d.price >= 0
         && d.quantity is int && d.quantity >= 0
-        && d.expiryDate is timestamp;
+        && d.productionDate is timestamp
+        && d.expiryDate is timestamp
+        && d.productionDate < d.expiryDate;
     }
     function changed() {
       return request.resource.data.diff(resource.data).affectedKeys();
@@ -192,7 +194,8 @@ service cloud.firestore {
     }
 
     // ------------------------------------------------------------ توفر الأدوية
-    // الصيدلي يدير سجلات صيدلياته المقبولة فقط، مع تاريخ الصلاحية.
+    // الصيدلي يدير سجلات صيدلياته المقبولة فقط، مع تاريخي الإنتاج والانتهاء
+    // (الإنتاج قبل الانتهاء).
     match /availability/{availabilityId} {
       allow read: if signedIn();
       allow create: if ownsApprovedPharmacy(request.resource.data.pharmacyId)

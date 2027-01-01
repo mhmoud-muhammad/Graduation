@@ -1,3 +1,4 @@
+import 'package:dawai/core/messages.dart';
 import 'package:dawai/models/app_user.dart';
 import 'package:dawai/models/availability.dart';
 import 'package:dawai/models/medicine.dart';
@@ -7,6 +8,7 @@ import 'package:dawai/screens/admin/accounts_screen.dart';
 import 'package:dawai/screens/admin/admin_dashboard_screen.dart';
 import 'package:dawai/screens/admin/pharmacy_review_screen.dart';
 import 'package:dawai/screens/pharmacist/my_medicines_screen.dart';
+import 'package:dawai/widgets/medicine_dates_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -200,6 +202,7 @@ void main() {
         pharmacyId: 'p',
         price: 10,
         quantity: 5,
+        productionDate: DateTime(2025),
         expiryDate: expiry,
       ),
     );
@@ -216,11 +219,55 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(find.text('تاريخ الإنتاج: 2025/01/01'), findsNWidgets(2));
     expect(find.textContaining('(منتهي الصلاحية)'), findsOneWidget);
     expect(find.text('الاسم التجاري: Panadol'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'bruf');
     await tester.pumpAndSettle();
     expect(find.text('الاسم التجاري: Panadol'), findsNothing);
     expect(find.text('الاسم التجاري: Brufen'), findsOneWidget);
+  });
+
+  testWidgets('تاريخ الانتهاء يجب أن يكون بعد تاريخ الإنتاج', (tester) async {
+    final form = GlobalKey<FormState>();
+    await tester.pumpWidget(
+      _wrap(
+        Scaffold(
+          body: Form(
+            key: form,
+            child: MedicineDatesField(
+              initialProduction: DateTime(2026, 5, 1),
+              initialExpiry: DateTime(2026, 4, 1),
+              onChanged: (_, _) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(form.currentState!.validate(), isFalse);
+    await tester.pump();
+    expect(find.text(Msg.expiryBeforeProduction), findsOneWidget);
+  });
+
+  testWidgets('تاريخ الإنتاج لا يكون في المستقبل', (tester) async {
+    final form = GlobalKey<FormState>();
+    final future = DateTime.now().add(const Duration(days: 10));
+    await tester.pumpWidget(
+      _wrap(
+        Scaffold(
+          body: Form(
+            key: form,
+            child: MedicineDatesField(
+              initialProduction: future,
+              initialExpiry: future.add(const Duration(days: 700)),
+              onChanged: (_, _) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(form.currentState!.validate(), isFalse);
+    await tester.pump();
+    expect(find.text(Msg.productionInFuture), findsOneWidget);
   });
 }

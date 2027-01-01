@@ -3,6 +3,7 @@ import { doc, setDoc, updateDoc, getDoc, deleteDoc, deleteField, serverTimestamp
 import fs from 'fs';
 const env = await initializeTestEnvironment({ projectId: 'demo-dawai', firestore: { rules: fs.readFileSync(new URL('../../firestore.rules', import.meta.url),'utf8') } });
 const exp = Timestamp.fromDate(new Date('2028-01-01'));
+const prod = Timestamp.fromDate(new Date('2026-06-01'));
 await env.withSecurityRulesDisabled(async c => {
   const db = c.firestore();
   await setDoc(doc(db,'users/ph'), {userId:'ph',userType:'pharmacist',name:'P',accountStatus:'approved',licenseNumber:'L1'});
@@ -38,17 +39,19 @@ await no('user reads others', getDoc(doc(u,'users/ph')));
 // pharmacies
 await no('create approved', setDoc(doc(ph,'pharmacies/p1'),{...base,status:'approved'}));
 await ok('create pending', setDoc(doc(ph,'pharmacies/p1'),{...base,status:'pending',createdAt:serverTimestamp()}));
-const av = {pharmacyId:'p1',medicineId:'m1',price:1,quantity:1,expiryDate:exp};
+const av = {pharmacyId:'p1',medicineId:'m1',price:1,quantity:1,productionDate:prod,expiryDate:exp};
 await no('stock on pending pharmacy', setDoc(doc(ph,'availability/p1_m1'),av));
 await no('self approve pharmacy', updateDoc(doc(ph,'pharmacies/p1'),{status:'approved'}));
 await ok('edit pending directly', updateDoc(doc(ph,'pharmacies/p1'),{pharmacyName:'Y',updatedAt:serverTimestamp()}));
 await no('admin edits name', updateDoc(doc(ad,'pharmacies/p1'),{pharmacyName:'Hack'}));
 await ok('admin approves pharmacy', updateDoc(doc(ad,'pharmacies/p1'),{status:'approved',reviewedBy:'ad',reviewedAt:serverTimestamp()}));
 await no('stock without expiry', setDoc(doc(ph,'availability/p1_m1'),{pharmacyId:'p1',medicineId:'m1',price:1,quantity:1}));
+await no('stock without production date', setDoc(doc(ph,'availability/p1_m1'),{pharmacyId:'p1',medicineId:'m1',price:1,quantity:1,expiryDate:exp}));
+await no('expiry before production', setDoc(doc(ph,'availability/p1_m1'),{pharmacyId:'p1',medicineId:'m1',price:1,quantity:1,productionDate:exp,expiryDate:prod}));
 await ok('stock with expiry', setDoc(doc(ph,'availability/p1_m1'),av));
-await ok('history entry', addDoc(collection(ph,'availability/p1_m1/history'),{action:'add',price:1,quantity:1,expiryDate:exp,changedAt:serverTimestamp()}));
+await ok('history entry', addDoc(collection(ph,'availability/p1_m1/history'),{action:'add',price:1,quantity:1,productionDate:prod,expiryDate:exp,changedAt:serverTimestamp()}));
 await no('history edit', updateDoc(doc(ph,'availability/p1_m1/history/x'),{price:2}));
-await ok('update stock+history batch', (()=>{const b=writeBatch(ph); b.update(doc(ph,'availability/p1_m1'),{price:2,quantity:3,expiryDate:exp,updatedAt:serverTimestamp()}); b.set(doc(collection(ph,'availability/p1_m1/history')),{action:'update',price:2,quantity:3,expiryDate:exp,changedAt:serverTimestamp()}); return b.commit();})());
+await ok('update stock+history batch', (()=>{const b=writeBatch(ph); b.update(doc(ph,'availability/p1_m1'),{price:2,quantity:3,productionDate:prod,expiryDate:exp,updatedAt:serverTimestamp()}); b.set(doc(collection(ph,'availability/p1_m1/history')),{action:'update',price:2,quantity:3,productionDate:prod,expiryDate:exp,changedAt:serverTimestamp()}); return b.commit();})());
 await no('edit approved directly', updateDoc(doc(ph,'pharmacies/p1'),{pharmacyName:'Direct',updatedAt:serverTimestamp()}));
 await no('delete approved directly', deleteDoc(doc(ph,'pharmacies/p1')));
 await ok('request update', updateDoc(doc(ph,'pharmacies/p1'),{pendingChange:{type:'update',data:{pharmacyName:'New',address:'A',phone:null,latitude:18,longitude:34},requestedAt:serverTimestamp()},changeRejectReason:deleteField()}));

@@ -168,6 +168,7 @@ StockItem _item(
     pharmacyId: 'p',
     price: price,
     quantity: qty,
+    productionDate: exp.subtract(const Duration(days: 730)),
     expiryDate: exp,
   ),
 );
@@ -290,7 +291,7 @@ void main() {
       '05_update_medicine_expiry',
       UpdateMedicineScreen(pharmacy: approvedPharmacy, initial: stock[1]),
       before: (t) async {
-        await t.drag(find.byType(Scrollable).first, const Offset(0, -420));
+        await t.drag(find.byType(Scrollable).first, const Offset(0, -560));
         await t.pumpAndSettle();
       },
     ),

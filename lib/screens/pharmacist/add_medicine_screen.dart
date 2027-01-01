@@ -7,10 +7,10 @@ import '../../core/validators.dart';
 import '../../models/pharmacy.dart';
 import '../../services/services.dart';
 import '../../widgets/common.dart';
-import '../../widgets/expiry_date_field.dart';
+import '../../widgets/medicine_dates_field.dart';
 
 /// واجهة إضافة دواء (FR-09): الاسم التجاري والعلمي والسعر والكمية واختيار
-/// الشكل الصيدلاني وتاريخ انتهاء الصلاحية.
+/// الشكل الصيدلاني وتاريخ الإنتاج وتاريخ انتهاء الصلاحية.
 class AddMedicineScreen extends StatefulWidget {
   const AddMedicineScreen({super.key, required this.pharmacy});
   final Pharmacy pharmacy;
@@ -26,6 +26,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
   final _price = TextEditingController();
   final _quantity = TextEditingController();
   String? _pharmForm;
+  DateTime? _production;
   DateTime? _expiry;
   bool _saving = false;
 
@@ -60,6 +61,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
         pharmaceuticalForm: _pharmForm!,
         price: double.parse(_price.text.trim()),
         quantity: int.parse(_quantity.text.trim()),
+        productionDate: _production!,
         expiryDate: _expiry!,
       ),
       networkMessage: Msg.operationNetwork,
@@ -154,7 +156,12 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                 validator: (v) => v == null ? 'اختر الشكل الصيدلاني' : null,
               ),
               const SizedBox(height: 16),
-              ExpiryDateField(onChanged: (d) => _expiry = d),
+              MedicineDatesField(
+                onChanged: (p, e) {
+                  _production = p;
+                  _expiry = e;
+                },
+              ),
               const SizedBox(height: 26),
               FilledButton(
                 style: FilledButton.styleFrom(
