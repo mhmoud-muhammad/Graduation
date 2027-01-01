@@ -79,7 +79,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('لوحة المدير'), findsOneWidget);
-    expect(find.text('2 طلب بانتظار الموافقة'), findsOneWidget);
+    expect(find.text('إدارة الحسابات'), findsOneWidget);
     expect(find.text('طلبات حسابات الصيادلة'), findsOneWidget);
   });
 

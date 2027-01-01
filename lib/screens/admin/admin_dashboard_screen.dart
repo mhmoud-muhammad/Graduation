@@ -5,7 +5,6 @@ import '../../models/app_user.dart';
 import '../../models/pharmacy.dart';
 import '../../services/services.dart';
 import '../../widgets/common.dart';
-import '../../widgets/menu_card.dart';
 import '../auth/logout.dart';
 import 'accounts_screen.dart';
 import 'pharmacy_review_screen.dart';
@@ -59,9 +58,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
       usersSource: widget.usersSource,
     ),
   );
-
-  static String _waiting(int n) =>
-      n == 0 ? 'لا توجد طلبات جديدة' : '$n طلب بانتظار الموافقة';
 
   @override
   Widget build(BuildContext context) {
@@ -145,56 +141,53 @@ class _AdminDashboardState extends State<AdminDashboard> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 16),
-                      const _Section('الموافقات'),
-                      MenuCard(
-                        tinted: true,
-                        icon: Icons.how_to_reg,
-                        title: 'طلبات حسابات الصيادلة',
-                        subtitle: _waiting(pharmacistRequests),
-                        onTap: () =>
-                            _openAccounts(AccountsMode.pharmacistRequests),
+                      const SizedBox(height: 14),
+                      // كل خيارات المدير في شبكة واحدة تظهر دون تمرير.
+                      GridView.count(
+                        crossAxisCount: 2,
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        mainAxisSpacing: 12,
+                        crossAxisSpacing: 12,
+                        childAspectRatio: 1.25,
+                        children: [
+                          _Tile(
+                            icon: Icons.how_to_reg,
+                            title: 'طلبات حسابات الصيادلة',
+                            badge: pharmacistRequests,
+                            onTap: () =>
+                                _openAccounts(AccountsMode.pharmacistRequests),
+                          ),
+                          _Tile(
+                            icon: PharmacyList.pending.icon,
+                            title: PharmacyList.pending.title,
+                            badge: count(PharmacyList.pending),
+                            onTap: () => _openPharmacies(PharmacyList.pending),
+                          ),
+                          _Tile(
+                            icon: PharmacyList.changes.icon,
+                            title: PharmacyList.changes.title,
+                            badge: count(PharmacyList.changes),
+                            onTap: () => _openPharmacies(PharmacyList.changes),
+                          ),
+                          _Tile(
+                            icon: Icons.manage_accounts,
+                            title: 'إدارة الحسابات',
+                            onTap: () => _openAccounts(AccountsMode.manage),
+                          ),
+                          _Tile(
+                            icon: PharmacyList.approved.icon,
+                            title: PharmacyList.approved.title,
+                            onTap: () => _openPharmacies(PharmacyList.approved),
+                          ),
+                          _Tile(
+                            icon: PharmacyList.rejected.icon,
+                            title: PharmacyList.rejected.title,
+                            onTap: () => _openPharmacies(PharmacyList.rejected),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 12),
-                      MenuCard(
-                        tinted: true,
-                        icon: PharmacyList.pending.icon,
-                        title: PharmacyList.pending.title,
-                        subtitle: _waiting(count(PharmacyList.pending)),
-                        onTap: () => _openPharmacies(PharmacyList.pending),
-                      ),
-                      const SizedBox(height: 12),
-                      MenuCard(
-                        tinted: true,
-                        icon: PharmacyList.changes.icon,
-                        title: PharmacyList.changes.title,
-                        subtitle: _waiting(count(PharmacyList.changes)),
-                        onTap: () => _openPharmacies(PharmacyList.changes),
-                      ),
-                      const SizedBox(height: 16),
-                      const _Section('الصيدليات والحسابات'),
-                      MenuCard(
-                        tinted: true,
-                        icon: PharmacyList.approved.icon,
-                        title: PharmacyList.approved.title,
-                        onTap: () => _openPharmacies(PharmacyList.approved),
-                      ),
-                      const SizedBox(height: 12),
-                      MenuCard(
-                        tinted: true,
-                        icon: PharmacyList.rejected.icon,
-                        title: PharmacyList.rejected.title,
-                        onTap: () => _openPharmacies(PharmacyList.rejected),
-                      ),
-                      const SizedBox(height: 12),
-                      MenuCard(
-                        tinted: true,
-                        icon: Icons.manage_accounts,
-                        title: 'إدارة الحسابات',
-                        subtitle: 'عرض وحذف حسابات المستخدمين والصيادلة',
-                        onTap: () => _openAccounts(AccountsMode.manage),
-                      ),
-                      const SizedBox(height: 26),
+                      const SizedBox(height: 20),
                       Center(
                         child: OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
@@ -229,22 +222,82 @@ class _AdminDashboardState extends State<AdminDashboard> {
   }
 }
 
-class _Section extends StatelessWidget {
-  const _Section(this.text);
-  final String text;
+/// خيار في شبكة لوحة المدير، مع عدد الطلبات المعلقة إن وُجدت.
+class _Tile extends StatelessWidget {
+  const _Tile({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+    this.badge = 0,
+  });
+
+  final IconData icon;
+  final String title;
+  final VoidCallback onTap;
+  final int badge;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 10, right: 4, left: 4),
-    child: Text(
-      text,
-      style: const TextStyle(
-        fontSize: 18,
-        fontWeight: FontWeight.w800,
-        color: AppColors.navy,
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(20);
+    return Material(
+      color: AppColors.dashCard,
+      borderRadius: radius,
+      elevation: 2,
+      shadowColor: AppColors.navy.withValues(alpha: 0.3),
+      child: InkWell(
+        borderRadius: radius,
+        onTap: onTap,
+        child: Stack(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, color: AppColors.header, size: 40),
+                  const SizedBox(height: 8),
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.navy,
+                      height: 1.3,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (badge > 0)
+              PositionedDirectional(
+                top: 8,
+                end: 8,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.danger,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    '$badge',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _StatsRow extends StatelessWidget {

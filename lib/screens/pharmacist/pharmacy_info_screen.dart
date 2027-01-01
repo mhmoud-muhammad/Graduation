@@ -296,12 +296,18 @@ class _PharmacyInfoScreenState extends State<PharmacyInfoScreen> {
       backgroundColor: Colors.white,
       body: Column(
         children: [
-          const TealHeader(
-            title: 'بيانات الصيدلية',
+          TealHeader(
+            // صيدلية جديدة: «إضافة صيدلية» بحقول فارغة يبدأ باسم الصيدلية.
+            title: hasPharmacy ? 'بيانات الصيدلية' : 'إضافة صيدلية',
+            subtitle: widget.pharmacy?.pharmacyName,
             backStyle: BackStyle.circle,
             titleSize: 28,
             curve: 14,
-            trailing: Icon(Icons.add_business, color: Colors.white, size: 46),
+            trailing: const Icon(
+              Icons.add_business,
+              color: Colors.white,
+              size: 46,
+            ),
           ),
           Expanded(
             child: WaveBackground(
@@ -318,6 +324,8 @@ class _PharmacyInfoScreenState extends State<PharmacyInfoScreen> {
                       Icons.storefront,
                       TextFormField(
                         controller: _name,
+                        autofocus: !hasPharmacy,
+                        textInputAction: TextInputAction.next,
                         decoration: _pill.copyWith(
                           hintText: 'مثال: صيدلية النور',
                         ),

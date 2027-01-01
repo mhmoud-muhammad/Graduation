@@ -113,14 +113,25 @@ class _PharmacistDashboardState extends State<PharmacistDashboard> {
                         current: current,
                         onChanged: (id) => setState(() => _currentId = id),
                       ),
-                    if (current != null && !current.isApproved)
+                    if (current != null && PharmacyStatusBanner.shows(current))
                       PharmacyStatusBanner(pharmacy: current),
                     const SizedBox(height: 10),
                     MenuCard(
                       tinted: true,
+                      icon: Icons.add_business_outlined,
+                      title: 'إضافة صيدلية',
+                      subtitle: 'تُضاف بعد موافقة مدير النظام',
+                      onTap: () => _openInfo(null),
+                    ),
+                    const SizedBox(height: 14),
+                    MenuCard(
+                      tinted: true,
                       icon: Icons.location_city,
                       title: 'بيانات الصيدلية',
-                      onTap: () => _openInfo(current),
+                      subtitle: current?.pharmacyName,
+                      onTap: () => current == null
+                          ? _openInfo(null)
+                          : _openInfo(current),
                     ),
                     const SizedBox(height: 14),
                     MenuCard(

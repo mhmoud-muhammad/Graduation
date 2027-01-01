@@ -192,6 +192,14 @@ void main() {
   }) async {
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 2.75;
+    final scale = double.tryParse(
+      Platform.environment['SHOT_TEXT_SCALE'] ?? '',
+    );
+    if (scale != null) {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      tester.view.padding = const FakeViewPadding(top: 110, bottom: 60);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    }
     addTearDown(tester.view.reset);
     await tester.pumpWidget(_app(screen));
     await tester.pumpAndSettle();
@@ -378,6 +386,25 @@ void main() {
         await t.drag(find.byType(Scrollable).first, const Offset(0, -900));
         await t.pumpAndSettle();
       },
+    ),
+  );
+  testWidgets(
+    '13 pharmacy info top',
+    (t) => shot(
+      t,
+      '13_pharmacy_info_top',
+      PharmacyInfoScreen(
+        owner: _pharmacist,
+        pharmacy: _ph('p', 'صيدلية الشفاء', ReviewStatus.approved),
+      ),
+    ),
+  );
+  testWidgets(
+    '14 pharmacy info new',
+    (t) => shot(
+      t,
+      '14_pharmacy_info_new',
+      const PharmacyInfoScreen(owner: _pharmacist),
     ),
   );
 }
