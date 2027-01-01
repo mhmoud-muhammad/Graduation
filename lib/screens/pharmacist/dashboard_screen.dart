@@ -130,7 +130,7 @@ class _PharmacistDashboardState extends State<PharmacistDashboard> {
                       title: 'بيانات الصيدلية',
                       subtitle: current?.pharmacyName,
                       onTap: () => current == null
-                          ? _openInfo(null)
+                          ? showSnack(context, Msg.noPharmacyYet, error: true)
                           : _openInfo(current),
                     ),
                     const SizedBox(height: 14),

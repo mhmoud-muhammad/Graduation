@@ -101,6 +101,10 @@ abstract final class Msg {
   static const deleteAccountPharmacistExtra =
       ' وتُحذف معه كل صيدلياته وأدويتها.';
   static const accountDeletedDone = 'تم حذف الحساب';
+  static const nothingChanged =
+      'لم تغيّر أي بيانات، عدّل البيانات ثم اضغط «تعديل»';
+  static const noPharmacyYet =
+      'لا توجد صيدلية مسجلة بعد، اضغط «إضافة صيدلية» أولاً';
   static const needExpiry = 'حدد تاريخ انتهاء الصلاحية';
   static const expiredWarning = 'تاريخ الصلاحية منتهٍ، لن يظهر الدواء في البحث';
 }

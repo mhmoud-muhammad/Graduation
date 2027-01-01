@@ -111,6 +111,19 @@ class _PharmacyInfoScreenState extends State<PharmacyInfoScreen> {
       latitude: p.latitude,
       longitude: p.longitude,
     );
+    if (!isNew) {
+      final cur = widget.pharmacy!;
+      final same =
+          data.pharmacyName == cur.pharmacyName &&
+          (data.address ?? '').trim() == (cur.address ?? '').trim() &&
+          (data.phone ?? '').trim() == (cur.phone ?? '').trim() &&
+          (data.latitude - cur.latitude).abs() < 1e-6 &&
+          (data.longitude - cur.longitude).abs() < 1e-6;
+      if (same) {
+        showSnack(context, Msg.nothingChanged, error: true);
+        return;
+      }
+    }
     setState(() => _saving = true);
     Pharmacy? saved;
     var requested = false;
@@ -412,6 +425,29 @@ class _PharmacyInfoScreenState extends State<PharmacyInfoScreen> {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 10),
+                    Center(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(260, 46),
+                          foregroundColor: AppColors.navy,
+                        ),
+                        icon: _locating
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.my_location,
+                                color: AppColors.navy,
+                              ),
+                        label: const Text('استخدام موقعي الحالي'),
+                        onPressed: _locating ? null : _useMyLocation,
+                      ),
+                    ),
                     const SizedBox(height: 12),
                     Row(
                       children: [
@@ -465,28 +501,6 @@ class _PharmacyInfoScreenState extends State<PharmacyInfoScreen> {
                       ),
                     ],
                     const SizedBox(height: 10),
-                    Center(
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(260, 46),
-                          foregroundColor: AppColors.navy,
-                        ),
-                        icon: _locating
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(
-                                Icons.location_on,
-                                color: AppColors.navy,
-                              ),
-                        label: const Text('تحديد الموقع على الخريطة'),
-                        onPressed: _locating ? null : _useMyLocation,
-                      ),
-                    ),
                   ],
                 ),
               ),
