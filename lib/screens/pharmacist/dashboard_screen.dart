@@ -73,7 +73,7 @@ class _PharmacistDashboardState extends State<PharmacistDashboard> {
     if (needsApproval && !p.isApproved) {
       showSnack(
         context,
-        p.status == PharmacyStatus.rejected
+        p.status == ReviewStatus.rejected
             ? Msg.pharmacyRejected
             : Msg.pharmacyPending,
         error: true,
@@ -101,21 +101,6 @@ class _PharmacistDashboardState extends State<PharmacistDashboard> {
                 alignStart: true,
                 showBack: false,
                 curve: 40,
-                endWidget: Container(
-                  width: 92,
-                  height: 92,
-                  padding: const EdgeInsets.all(3),
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                  ),
-                  child: ClipOval(
-                    child: Image.asset(
-                      'assets/images/pharmacist_avatar.png',
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                ),
               ),
               Expanded(
                 child: ListView(
@@ -244,15 +229,39 @@ class _PharmacySwitcher extends StatelessWidget {
   }
 }
 
-/// تنبيه بحالة الصيدلية عندما لا تكون مقبولة بعد.
+/// تنبيه بحالة الصيدلية: لم تُقبل بعد، أو لها طلب تعديل/حذف معلّق، أو
+/// رُفض آخر طلب عليها.
 class PharmacyStatusBanner extends StatelessWidget {
   const PharmacyStatusBanner({super.key, required this.pharmacy});
   final Pharmacy pharmacy;
 
+  static bool shows(Pharmacy p) =>
+      !p.isApproved || p.hasPendingChange || p.changeRejectReason != null;
+
   @override
   Widget build(BuildContext context) {
-    final st = pharmacy.status;
-    final rejected = st == PharmacyStatus.rejected;
+    final p = pharmacy;
+    final ReviewStatus st;
+    final String title;
+    final String body;
+    String? reason;
+    if (!p.isApproved) {
+      st = p.status;
+      title = 'حالة الصيدلية: ${st.label}';
+      body = st == ReviewStatus.rejected
+          ? Msg.pharmacyRejected
+          : Msg.pharmacyPending;
+      if (st == ReviewStatus.rejected) reason = p.rejectReason;
+    } else if (p.hasPendingChange) {
+      st = ReviewStatus.pending;
+      title = '${p.pendingChange!.type.label} قيد المراجعة';
+      body = Msg.changePending;
+    } else {
+      st = ReviewStatus.rejected;
+      title = 'رُفض آخر طلب على الصيدلية';
+      body = 'بقيت بيانات الصيدلية كما هي.';
+      reason = p.changeRejectReason;
+    }
     return Container(
       margin: const EdgeInsets.only(top: 8, bottom: 4),
       padding: const EdgeInsets.all(14),
@@ -271,7 +280,7 @@ class PharmacyStatusBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'حالة الصيدلية: ${st.label}',
+                  title,
                   style: TextStyle(
                     color: st.color,
                     fontSize: 17,
@@ -280,13 +289,13 @@ class PharmacyStatusBanner extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  rejected ? Msg.pharmacyRejected : Msg.pharmacyPending,
+                  body,
                   style: const TextStyle(color: AppColors.navy, height: 1.5),
                 ),
-                if (rejected && pharmacy.rejectReason != null) ...[
+                if (reason != null) ...[
                   const SizedBox(height: 4),
                   Text(
-                    'سبب الرفض: ${pharmacy.rejectReason}',
+                    'السبب: $reason',
                     style: const TextStyle(
                       color: AppColors.danger,
                       fontWeight: FontWeight.w700,

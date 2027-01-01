@@ -15,4 +15,10 @@ abstract final class Fmt {
 
   static String date(DateTime? d) =>
       d == null ? '' : DateFormat('yyyy/MM/dd – HH:mm', 'en').format(d);
+
+  /// تاريخ بصيغة yyyy/MM/dd (دون الاعتماد على بيانات اللغة).
+  static String day(DateTime? d) => d == null
+      ? ''
+      : '${d.year}/${d.month.toString().padLeft(2, '0')}/'
+            '${d.day.toString().padLeft(2, '0')}';
 }

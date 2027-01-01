@@ -52,7 +52,8 @@ abstract final class Msg {
   static const updateNotFound = 'الدواء غير متوفر لذا لا يمكن تعديله';
   static const updateInvalid =
       'البيانات غير صحيحة، الرجاء مراجعة المدخلات والمحاولة مجدداً';
-  static const updateSuccess = 'تم تعديل السعر أو الكمية في قائمة الأدوية';
+  static const updateSuccess =
+      'تم حفظ التعديل (السعر والكمية وتاريخ الصلاحية) في سجل جديد';
   static const deleteNotFound = 'هذا الدواء غير موجود لذا لا يمكن حذفه';
   static const deleteConfirm = 'هل تريد حذف هذا الدواء من قائمة الصيدلية؟';
   static const deleteSuccess = 'تم حذف الدواء من قائمة الأدوية';
@@ -61,8 +62,30 @@ abstract final class Msg {
       'هذا الدواء غير موجود في قائمة الصيدلية لذا لا يمكن تعديله أو حذفه';
 
   // ------------------------------------------------- موافقة المدير
+  static const registerPharmacistSuccess =
+      'تم إنشاء الحساب بنجاح، سيُفعَّل حسابك بعد موافقة مدير النظام';
+  static const accountPending =
+      'حسابك قيد مراجعة مدير النظام. يمكنك استخدام لوحة الصيدلي بعد '
+      'الموافقة على رقم الترخيص.';
+  static const accountRejected =
+      'رفض مدير النظام حسابك. صحّح رقم الترخيص وأعد الإرسال للمراجعة.';
+  static const accountDeleted =
+      'حذف مدير النظام هذا الحساب، ولا يمكن استخدامه للدخول.';
+  static const accountResubmitted = 'تم إرسال حسابك للمراجعة مرة أخرى';
   static const pharmacySubmitted =
       'تم إرسال طلب تسجيل الصيدلية إلى مدير النظام، ستُفعَّل بعد الموافقة';
+  static const changeSubmitted =
+      'تم إرسال الطلب إلى مدير النظام، تبقى بيانات الصيدلية الحالية حتى '
+      'الموافقة';
+  static const changePending =
+      'لديك طلب ينتظر موافقة مدير النظام على هذه الصيدلية';
+  static const changeCancelled = 'تم سحب الطلب';
+  static const pharmacyDeleted = 'تم حذف الصيدلية';
+  static const pharmacyDeleteConfirm =
+      'هل تريد حذف هذه الصيدلية وكل الأدوية المسجلة فيها؟';
+  static const pharmacyDeleteRequestConfirm =
+      'الصيدلية مقبولة، لذلك يُرسل طلب الحذف إلى مدير النظام ولا تُحذف إلا '
+      'بعد موافقته. هل تريد إرسال الطلب؟';
   static const pharmacyPending =
       'الصيدلية قيد مراجعة مدير النظام، لا يمكن إضافة الأدوية أو تعديلها '
       'قبل الموافقة عليها';
@@ -71,6 +94,13 @@ abstract final class Msg {
       'لإعادة إرسالها للمراجعة';
   static const approveConfirm =
       'هل تريد قبول هذه الصيدلية؟ ستظهر للمستخدمين في نتائج البحث.';
-  static const approved = 'تم قبول الصيدلية';
-  static const rejected = 'تم رفض الصيدلية';
+  static const approved = 'تم القبول';
+  static const rejected = 'تم الرفض';
+  static const deleteAccountConfirm =
+      'سيُحذف الحساب نهائياً ولن يستطيع صاحبه الدخول.';
+  static const deleteAccountPharmacistExtra =
+      ' وتُحذف معه كل صيدلياته وأدويتها.';
+  static const accountDeletedDone = 'تم حذف الحساب';
+  static const needExpiry = 'حدد تاريخ انتهاء الصلاحية';
+  static const expiredWarning = 'تاريخ الصلاحية منتهٍ، لن يظهر الدواء في البحث';
 }

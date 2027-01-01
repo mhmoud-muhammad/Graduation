@@ -54,3 +54,4 @@ ios/Flutter/MapsKey.xcconfig
 
 # رمز App Check المحلي (لا يُرفع)
 dart_defines.json
+node_modules/

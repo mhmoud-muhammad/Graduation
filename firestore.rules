@@ -3,89 +3,181 @@ rules_version = '2';
 // قواعد أمان Firestore لتطبيق "دوائي" (NFR-03)
 // - كلمات المرور لا تُخزَّن في قاعدة البيانات (تتولاها Firebase Authentication).
 // - كل مستخدم مسجل يقرأ الصيدليات والأدوية والتوفر (للبحث).
-// - الصيدلي فقط يكتب بيانات صيدلياته وسجلات التوفر الخاصة بها.
 // - المستخدم العادي لا يستطيع تعديل بيانات الصيدليات أو الأدوية.
-// - الصيدلية الجديدة تُسجَّل «قيد المراجعة» ولا يقبلها أو يرفضها إلا مدير النظام،
-//   ولا تُضاف إليها أدوية قبل القبول. حساب المدير يُعيَّن يدوياً من Firebase Console
-//   (userType = 'admin') ولا يمكن إنشاؤه من التطبيق.
+// - مدير النظام (userType = 'admin') يُعيَّن يدوياً من Firebase Console ولا يمكن
+//   إنشاؤه من التطبيق. وهو وحده:
+//   * يوافق على حساب الصيدلي مرة واحدة (accountStatus) بعد مراجعة رقم الترخيص.
+//   * يوافق على تسجيل كل صيدلية جديدة (status).
+//   * يوافق على طلبات تعديل الصيدلية المقبولة أو حذفها (pendingChange).
+//   * يحذف حسابات المستخدمين والصيادلة.
+// - لا تُضاف أدوية ولا تُعدَّل إلا في صيدلية مقبولة لصيدلي مقبول.
 service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() { return request.auth != null; }
     function uid() { return request.auth.uid; }
-    function isPharmacist() {
-      return signedIn()
-        && get(/databases/$(database)/documents/users/$(uid())).data.userType == 'pharmacist';
-    }
-    function isAdmin() {
-      return signedIn()
-        && get(/databases/$(database)/documents/users/$(uid())).data.userType == 'admin';
-    }
-    // الصيدليات المسجلة قبل ميزة الموافقة ليس لها حقل status فتُعدّ مقبولة.
+    function me() { return get(/databases/$(database)/documents/users/$(uid())).data; }
+    function isAdmin() { return signedIn() && me().userType == 'admin'; }
+
+    // البيانات المسجلة قبل ميزة الموافقة ليس لها حقل حالة فتُعدّ مقبولة.
     function statusOf(d) { return d.get('status', 'approved'); }
+    function accountOf(d) { return d.get('accountStatus', 'approved'); }
+
+    // صيدلي وافق المدير على حسابه.
+    function isPharmacist() {
+      return signedIn() && me().userType == 'pharmacist' && accountOf(me()) == 'approved';
+    }
+    function pharmacy(pharmacyId) {
+      return get(/databases/$(database)/documents/pharmacies/$(pharmacyId)).data;
+    }
     function ownsPharmacy(pharmacyId) {
       return isPharmacist()
         && exists(/databases/$(database)/documents/pharmacies/$(pharmacyId))
-        && get(/databases/$(database)/documents/pharmacies/$(pharmacyId)).data.ownerId == uid();
+        && pharmacy(pharmacyId).ownerId == uid();
     }
     // إضافة الأدوية وتعديلها مسموحة فقط في صيدلية وافق عليها المدير.
     function ownsApprovedPharmacy(pharmacyId) {
-      return ownsPharmacy(pharmacyId)
-        && statusOf(get(/databases/$(database)/documents/pharmacies/$(pharmacyId)).data) == 'approved';
+      return ownsPharmacy(pharmacyId) && statusOf(pharmacy(pharmacyId)) == 'approved';
     }
-    function validPharmacy(d) {
-      return d.ownerId == uid()
-        && d.pharmacyName is string && d.pharmacyName.size() > 0
+    function validPlace(d) {
+      return d.pharmacyName is string && d.pharmacyName.size() > 0
         && d.latitude is number && d.latitude >= -90 && d.latitude <= 90
         && d.longitude is number && d.longitude >= -180 && d.longitude <= 180;
     }
+    function validPharmacy(d) { return d.ownerId == uid() && validPlace(d); }
     function validStock(d) {
       return d.price is number && d.price >= 0
-        && d.quantity is int && d.quantity >= 0;
+        && d.quantity is int && d.quantity >= 0
+        && d.expiryDate is timestamp;
+    }
+    function changed() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+    function wasDeleted(userId) {
+      return exists(/databases/$(database)/documents/deletedAccounts/$(userId));
     }
 
-    // المستخدمون: كل مستخدم يقرأ ويكتب وثيقته فقط، ولا يمكن تغيير نوع الحساب.
+    // ------------------------------------------------------------ المستخدمون
     match /users/{userId} {
-      // المدير يقرأ بيانات أصحاب الصيدليات لمراجعة الطلبات.
+      // المدير يقرأ الحسابات لمراجعتها وإدارتها.
       allow read: if signedIn() && (uid() == userId || isAdmin());
+
+      // المستخدم العادي يُقبل مباشرة؛ الصيدلي يبدأ «قيد المراجعة» برقم ترخيص.
       allow create: if signedIn() && uid() == userId
+        && !wasDeleted(userId)
         && request.resource.data.userId == userId
-        && request.resource.data.userType in ['user', 'pharmacist']
         && request.resource.data.name is string
-        && request.resource.data.name.size() > 0;
+        && request.resource.data.name.size() > 0
+        && !request.resource.data.keys().hasAny(['rejectReason', 'reviewedBy', 'reviewedAt'])
+        && (
+          (request.resource.data.userType == 'user'
+            && request.resource.data.accountStatus == 'approved')
+          || (request.resource.data.userType == 'pharmacist'
+            && request.resource.data.accountStatus == 'pending'
+            && request.resource.data.licenseNumber is string
+            && request.resource.data.licenseNumber.size() > 0)
+        );
+
+      // صاحب الحساب لا يغيّر نوعه ولا حالته، إلا إعادة إرسال حساب صيدلي
+      // مرفوض للمراجعة (rejected → pending) برقم ترخيص جديد.
       allow update: if signedIn() && uid() == userId
-        && request.resource.data.userType == resource.data.userType;
-      allow delete: if false;
+        && !changed().hasAny(['userType', 'userId', 'reviewedBy', 'reviewedAt'])
+        && (
+          (!changed().hasAny(['accountStatus', 'licenseNumber', 'rejectReason']))
+          || (resource.data.userType == 'pharmacist'
+            && accountOf(resource.data) == 'rejected'
+            && request.resource.data.accountStatus == 'pending'
+            && request.resource.data.licenseNumber is string
+            && request.resource.data.licenseNumber.size() > 0)
+        );
+
+      // المدير يقبل حساب الصيدلي أو يرفضه فقط.
+      allow update: if isAdmin()
+        && resource.data.userType == 'pharmacist'
+        && changed().hasOnly(['accountStatus', 'rejectReason', 'reviewedBy', 'reviewedAt'])
+        && request.resource.data.accountStatus in ['approved', 'rejected']
+        && request.resource.data.reviewedBy == uid();
+
+      // المدير يحذف حسابات المستخدمين والصيادلة (لا حسابات المدراء).
+      allow delete: if isAdmin() && resource.data.userType in ['user', 'pharmacist'];
     }
 
-    // الصيدليات: الصيدلي الواحد قد يدير أكثر من صيدلية (ownerId).
+    // الحسابات التي حذفها المدير: تمنع صاحبها من إعادة إنشاء بياناته.
+    match /deletedAccounts/{userId} {
+      allow read: if signedIn() && (uid() == userId || isAdmin());
+      allow create: if isAdmin() && request.resource.data.deletedBy == uid();
+      allow update, delete: if false;
+    }
+
+    // ------------------------------------------------------------ الصيدليات
     match /pharmacies/{pharmacyId} {
       allow read: if signedIn();
+
+      // كل صيدلية جديدة تبدأ «قيد المراجعة».
       allow create: if isPharmacist()
         && request.resource.data.pharmacyId == pharmacyId
         && request.resource.data.status == 'pending'
-        && !request.resource.data.keys().hasAny(['reviewedBy', 'reviewedAt', 'rejectReason'])
+        && !request.resource.data.keys().hasAny(
+             ['reviewedBy', 'reviewedAt', 'rejectReason', 'pendingChange', 'changeRejectReason'])
         && validPharmacy(request.resource.data);
-      // الصيدلي يعدّل بيانات صيدليته دون حقول المراجعة؛ ويستطيع فقط إعادة
-      // إرسال صيدلية مرفوضة للمراجعة (rejected → pending).
+
+      // صيدلية لم تُقبل بعد: الصيدلي يعدّلها مباشرة، ويعيد المرفوضة للمراجعة.
       allow update: if isPharmacist()
         && resource.data.ownerId == uid()
+        && statusOf(resource.data) != 'approved'
         && validPharmacy(request.resource.data)
-        && !request.resource.data.diff(resource.data).affectedKeys()
-              .hasAny(['ownerId', 'reviewedBy', 'reviewedAt'])
+        && !changed().hasAny(
+             ['ownerId', 'pharmacyId', 'reviewedBy', 'reviewedAt', 'pendingChange', 'changeRejectReason'])
         && (statusOf(request.resource.data) == statusOf(resource.data)
             || (statusOf(resource.data) == 'rejected'
                 && request.resource.data.status == 'pending'));
-      // المدير يقبل الصيدلية أو يرفضها فقط، ولا يغيّر بياناتها.
+
+      // صيدلية مقبولة: الصيدلي لا يعدّلها مباشرة، بل يرسل طلب تعديل أو حذف
+      // (pendingChange) أو يسحب طلبه؛ وتبقى البيانات كما هي حتى موافقة المدير.
+      allow update: if isPharmacist()
+        && resource.data.ownerId == uid()
+        && statusOf(resource.data) == 'approved'
+        && changed().hasOnly(['pendingChange', 'changeRejectReason'])
+        && (!('pendingChange' in request.resource.data)
+            || (request.resource.data.pendingChange.type == 'delete')
+            || (request.resource.data.pendingChange.type == 'update'
+                && validPlace(request.resource.data.pendingChange.data)));
+
+      // المدير يقبل تسجيل الصيدلية أو يرفضه، ولا يغيّر بياناتها.
       allow update: if isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['status', 'rejectReason', 'reviewedBy', 'reviewedAt'])
+        && changed().hasOnly(['status', 'rejectReason', 'reviewedBy', 'reviewedAt'])
         && request.resource.data.status in ['approved', 'rejected']
         && request.resource.data.reviewedBy == uid();
-      allow delete: if isPharmacist() && resource.data.ownerId == uid();
+
+      // المدير يطبّق طلب التعديل كما أرسله الصيدلي بالضبط، أو يرفضه.
+      allow update: if isAdmin()
+        && ('pendingChange' in resource.data)
+        && !('pendingChange' in request.resource.data)
+        && request.resource.data.reviewedBy == uid()
+        && (
+          // رفض الطلب: البيانات لا تتغير.
+          changed().hasOnly(['pendingChange', 'changeRejectReason', 'reviewedBy', 'reviewedAt'])
+          // الموافقة على التعديل: البيانات الجديدة = بيانات الطلب.
+          || (resource.data.pendingChange.type == 'update'
+            && changed().hasOnly(['pendingChange', 'changeRejectReason', 'reviewedBy',
+                'reviewedAt', 'updatedAt', 'pharmacyName', 'address', 'phone',
+                'latitude', 'longitude'])
+            && request.resource.data.pharmacyName == resource.data.pendingChange.data.pharmacyName
+            && request.resource.data.get('address', null) == resource.data.pendingChange.data.get('address', null)
+            && request.resource.data.get('phone', null) == resource.data.pendingChange.data.get('phone', null)
+            && request.resource.data.latitude == resource.data.pendingChange.data.latitude
+            && request.resource.data.longitude == resource.data.pendingChange.data.longitude)
+        );
+
+      // الحذف: الصيدلي يحذف صيدليته غير المقبولة مباشرة؛ المقبولة يحذفها المدير
+      // بعد الموافقة على طلب الحذف (أو عند حذف حساب صاحبها).
+      allow delete: if (isPharmacist() && resource.data.ownerId == uid()
+                        && statusOf(resource.data) != 'approved')
+                    || isAdmin();
     }
 
-    // الأدوية: قائمة عامة مشتركة ينشئها الصيدلي عند إضافة دواء غير موجود.
+    // ------------------------------------------------------------ الأدوية
+    // قائمة عامة مشتركة ينشئها الصيدلي المقبول عند إضافة دواء غير موجود.
     match /medicines/{medicineId} {
       allow read: if signedIn();
       allow create: if isPharmacist()
@@ -99,7 +191,8 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // توفر الأدوية: الصيدلي يدير سجلات صيدلياته فقط.
+    // ------------------------------------------------------------ توفر الأدوية
+    // الصيدلي يدير سجلات صيدلياته المقبولة فقط، مع تاريخ الصلاحية.
     match /availability/{availabilityId} {
       allow read: if signedIn();
       allow create: if ownsApprovedPharmacy(request.resource.data.pharmacyId)
@@ -109,7 +202,17 @@ service cloud.firestore {
         && request.resource.data.pharmacyId == resource.data.pharmacyId
         && request.resource.data.medicineId == resource.data.medicineId
         && validStock(request.resource.data);
-      allow delete: if ownsPharmacy(resource.data.pharmacyId);
+      allow delete: if ownsPharmacy(resource.data.pharmacyId) || isAdmin();
+
+      // سجل التعديلات: كل إضافة أو تعديل يُحفظ سجلاً جديداً لا يُعدَّل.
+      match /history/{entryId} {
+        allow read: if ownsPharmacy(get(/databases/$(database)/documents/availability/$(availabilityId)).data.pharmacyId)
+          || isAdmin();
+        allow create: if ownsApprovedPharmacy(availabilityId.split('_')[0])
+          && request.resource.data.action in ['add', 'update']
+          && validStock(request.resource.data);
+        allow update, delete: if false;
+      }
     }
   }
 }

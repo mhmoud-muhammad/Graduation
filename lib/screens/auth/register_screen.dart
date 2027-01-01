@@ -22,12 +22,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _phone = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
+  final _license = TextEditingController();
   UserType _type = UserType.user;
   bool _loading = false;
 
   @override
   void dispose() {
-    for (final c in [_name, _email, _phone, _password, _confirm]) {
+    for (final c in [_name, _email, _phone, _password, _confirm, _license]) {
       c.dispose();
     }
     super.dispose();
@@ -51,6 +52,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         password: _password.text,
         phone: _phone.text,
         userType: _type,
+        licenseNumber: _type == UserType.pharmacist ? _license.text : null,
       ),
       networkMessage: Msg.registerNetwork,
       errorTitle: Msg.registerInvalid,
@@ -58,7 +60,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (!mounted) return;
     setState(() => _loading = false);
     if (ok) {
-      showSnack(context, Msg.registerSuccess);
+      showSnack(
+        context,
+        _type == UserType.pharmacist
+            ? Msg.registerPharmacistSuccess
+            : Msg.registerSuccess,
+      );
       Navigator.of(context).popUntil((r) => r.isFirst);
     }
   }
@@ -167,6 +174,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ],
                   ],
                 ),
+                if (_type == UserType.pharmacist) ...[
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _license,
+                    textInputAction: TextInputAction.done,
+                    decoration: _field(
+                      'رقم ترخيص مزاولة المهنة',
+                      Icons.badge_outlined,
+                    ),
+                    validator: (v) => Validators.required(v, 'رقم الترخيص'),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'يراجع مدير النظام رقم الترخيص ويفعّل حسابك بعد الموافقة.',
+                    style: TextStyle(color: AppColors.muted),
+                  ),
+                ],
                 const SizedBox(height: 22),
                 LoadingButton(
                   label: 'إنشاء الحساب',

@@ -2,10 +2,12 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/app_theme.dart';
+import '../../core/messages.dart';
 import '../../models/app_user.dart';
 import '../../services/services.dart';
 import '../../widgets/common.dart';
 import '../admin/admin_dashboard_screen.dart';
+import '../pharmacist/account_status_screen.dart';
 import '../pharmacist/dashboard_screen.dart';
 import '../user/home_screen.dart';
 import 'login_screen.dart';
@@ -33,13 +35,44 @@ class AuthGate extends StatelessWidget {
               return _ProfileError(message: snap.error.toString());
             }
             final profile = snap.data;
-            // أثناء إنشاء الحساب قد تصل حالة الدخول قبل حفظ وثيقة المستخدم.
-            if (profile == null) return const _Splash(showSignOut: true);
+            // أثناء إنشاء الحساب قد تصل حالة الدخول قبل حفظ وثيقة المستخدم،
+            // أو يكون المدير قد حذف الحساب.
+            if (profile == null) return _MissingProfile(uid: user.uid);
             if (profile.isAdmin) return AdminDashboard(user: profile);
-            return profile.isPharmacist
-                ? PharmacistDashboard(user: profile)
-                : HomeScreen(user: profile);
+            if (profile.isPharmacist) {
+              // حساب الصيدلي يحتاج موافقة المدير مرة واحدة.
+              return profile.isApproved
+                  ? PharmacistDashboard(user: profile)
+                  : AccountStatusScreen(user: profile);
+            }
+            return HomeScreen(user: profile);
           },
+        );
+      },
+    );
+  }
+}
+
+class _MissingProfile extends StatelessWidget {
+  const _MissingProfile({required this.uid});
+  final String uid;
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<bool>(
+      future: Services.I.users.isDeleted(uid),
+      builder: (context, snap) {
+        if (snap.data != true) return const _Splash(showSignOut: true);
+        return Scaffold(
+          body: EmptyState(
+            icon: Icons.person_off_outlined,
+            title: 'الحساب محذوف',
+            message: Msg.accountDeleted,
+            action: OutlinedButton(
+              onPressed: Services.I.auth.signOut,
+              child: const Text('تسجيل الخروج'),
+            ),
+          ),
         );
       },
     );

@@ -45,14 +45,16 @@ class SearchService {
 
   Future<RawSearch> _collect(List<Medicine> meds) async {
     if (meds.isEmpty) return const RawSearch([], [], {});
-    final availability = await _medicines.availabilityForMedicines(
+    // الأدوية منتهية الصلاحية لا تظهر في البحث ولا على الخريطة.
+    final availability = (await _medicines.availabilityForMedicines(
       meds.map((m) => m.medicineId),
-    );
+    )).where((a) => !a.isExpired).toList();
     final pharmacies = await _pharmacies.getByIds(
       availability.map((a) => a.pharmacyId),
     );
     // لا تظهر للمستخدمين إلا الصيدليات التي وافق عليها المدير.
     pharmacies.removeWhere((_, p) => !p.isApproved);
+    availability.removeWhere((a) => !pharmacies.containsKey(a.pharmacyId));
     return RawSearch(meds, availability, pharmacies);
   }
 

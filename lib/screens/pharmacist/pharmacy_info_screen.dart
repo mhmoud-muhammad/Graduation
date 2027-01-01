@@ -113,17 +113,18 @@ class _PharmacyInfoScreenState extends State<PharmacyInfoScreen> {
     );
     setState(() => _saving = true);
     Pharmacy? saved;
+    var requested = false;
     final ok = await runWithRetry(
       context,
       () async {
         if (isNew) {
           saved = await Services.I.pharmacies.create(data);
         } else {
-          await Services.I.pharmacies.update(
+          requested = await Services.I.pharmacies.update(
             data,
-            current: widget.pharmacy!.status,
+            current: widget.pharmacy!,
           );
-          saved = data;
+          saved = widget.pharmacy;
         }
       },
       networkMessage: Msg.operationNetwork,
@@ -133,12 +134,62 @@ class _PharmacyInfoScreenState extends State<PharmacyInfoScreen> {
     setState(() => _saving = false);
     if (ok) {
       final resubmitted =
-          isNew || widget.pharmacy!.status == PharmacyStatus.rejected;
+          isNew || widget.pharmacy!.status == ReviewStatus.rejected;
       showSnack(
         context,
-        resubmitted ? Msg.pharmacySubmitted : Msg.savedSuccess,
+        requested
+            ? Msg.changeSubmitted
+            : resubmitted
+            ? Msg.pharmacySubmitted
+            : Msg.savedSuccess,
       );
       Navigator.pop(context, saved);
+    }
+  }
+
+  /// زر "حذف": الصيدلية المقبولة تحتاج موافقة المدير على الحذف، وغيرها تُحذف
+  /// مباشرة مع أدويتها بعد التأكيد.
+  Future<void> _delete() async {
+    final ph = widget.pharmacy!;
+    final confirmed = await confirmDialog(
+      context,
+      title: 'حذف «${ph.pharmacyName}»',
+      message: ph.isApproved
+          ? Msg.pharmacyDeleteRequestConfirm
+          : Msg.pharmacyDeleteConfirm,
+      confirmLabel: ph.isApproved ? 'إرسال طلب الحذف' : 'حذف',
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
+    setState(() => _saving = true);
+    var requested = false;
+    final ok = await runWithRetry(
+      context,
+      () async => requested = await Services.I.pharmacies.delete(ph),
+      networkMessage: Msg.operationNetwork,
+      errorTitle: 'تعذر حذف الصيدلية',
+    );
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (ok) {
+      showSnack(context, requested ? Msg.changeSubmitted : Msg.pharmacyDeleted);
+      Navigator.pop(context);
+    }
+  }
+
+  Future<void> _cancelRequest() async {
+    setState(() => _saving = true);
+    final ok = await runWithRetry(
+      context,
+      () => Services.I.pharmacies.cancelChange(widget.pharmacy!.pharmacyId),
+      networkMessage: Msg.operationNetwork,
+      errorTitle: 'تعذر سحب الطلب',
+    );
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (ok) {
+      showSnack(context, Msg.changeCancelled);
+      Navigator.pop(context, widget.pharmacy);
     }
   }
 
@@ -216,25 +267,31 @@ class _PharmacyInfoScreenState extends State<PharmacyInfoScreen> {
     ),
   );
 
-  Widget _actionButton(String label, VoidCallback? onPressed) => FilledButton(
-    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-    onPressed: _saving ? null : onPressed,
-    child: _saving
-        ? const SizedBox(
-            width: 22,
-            height: 22,
-            child: CircularProgressIndicator(
-              strokeWidth: 2.4,
-              color: Colors.white,
-            ),
-          )
-        : Text(label),
-  );
+  Widget _actionButton(String label, VoidCallback? onPressed, {Color? color}) =>
+      FilledButton(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size.fromHeight(48),
+          backgroundColor: color,
+        ),
+        onPressed: _saving ? null : onPressed,
+        child: _saving
+            ? const SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.4,
+                  color: Colors.white,
+                ),
+              )
+            : Text(label),
+      );
 
   @override
   Widget build(BuildContext context) {
     final point = _point;
     final hasPharmacy = widget.pharmacy != null;
+    final pendingChange = widget.pharmacy?.pendingChange;
+    final canChange = hasPharmacy && pendingChange == null;
     return Scaffold(
       backgroundColor: Colors.white,
       body: Column(
@@ -356,11 +413,45 @@ class _PharmacyInfoScreenState extends State<PharmacyInfoScreen> {
                       ],
                     ),
                     const SizedBox(height: 16),
+                    if (pendingChange != null) ...[
+                      Card(
+                        color: ReviewStatus.pending.color.withValues(
+                          alpha: 0.1,
+                        ),
+                        child: ListTile(
+                          leading: Icon(
+                            ReviewStatus.pending.icon,
+                            color: ReviewStatus.pending.color,
+                          ),
+                          title: Text(
+                            '${pendingChange.type.label} بانتظار موافقة المدير',
+                          ),
+                          trailing: TextButton(
+                            onPressed: _saving ? null : _cancelRequest,
+                            child: const Text('سحب الطلب'),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ] else if (widget.pharmacy?.isApproved ?? false) ...[
+                      const Text(
+                        'الصيدلية مقبولة: التعديل والحذف يُرسلان كطلب إلى مدير '
+                        'النظام، وتبقى البيانات الحالية حتى الموافقة.',
+                        style: TextStyle(color: AppColors.muted),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
                     _actionButton('تسجيل', () => _save(isNew: true)),
                     const SizedBox(height: 10),
                     _actionButton(
                       'تعديل',
-                      hasPharmacy ? () => _save(isNew: false) : null,
+                      canChange ? () => _save(isNew: false) : null,
+                    ),
+                    const SizedBox(height: 10),
+                    _actionButton(
+                      'حذف',
+                      canChange ? _delete : null,
+                      color: AppColors.danger,
                     ),
                     const SizedBox(height: 10),
                     Center(

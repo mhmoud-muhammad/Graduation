@@ -1,30 +1,50 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
 
-/// حالة طلب تسجيل الصيدلية: لا تظهر الصيدلية للمستخدمين ولا يستطيع
-/// صاحبها إضافة أدوية إليها إلا بعد موافقة مدير النظام.
-enum PharmacyStatus {
-  pending('pending', 'قيد المراجعة', Icons.hourglass_top, Color(0xFFB26A00)),
-  approved('approved', 'مقبولة', Icons.verified, Color(0xFF2E9E4F)),
-  rejected('rejected', 'مرفوضة', Icons.block, Color(0xFFC62828));
+import 'review_status.dart';
 
-  const PharmacyStatus(this.value, this.label, this.icon, this.color);
+export 'review_status.dart';
+
+/// نوع الطلب الذي يرسله الصيدلي على صيدلية مقبولة.
+enum ChangeType {
+  update('update', 'طلب تعديل'),
+  delete('delete', 'طلب حذف');
+
+  const ChangeType(this.value, this.label);
   final String value;
   final String label;
-  final IconData icon;
-  final Color color;
 
-  /// الصيدليات المسجلة قبل إضافة ميزة الموافقة ليس لها حقل status،
-  /// فتُعامل كصيدليات مقبولة.
-  static PharmacyStatus fromValue(String? v) => PharmacyStatus.values
-      .firstWhere((s) => s.value == v, orElse: () => PharmacyStatus.approved);
+  static ChangeType fromValue(String? v) =>
+      v == ChangeType.delete.value ? ChangeType.delete : ChangeType.update;
+}
+
+/// طلب تعديل أو حذف صيدلية مقبولة، ينتظر موافقة المدير.
+/// تبقى البيانات الحالية ظاهرة للمستخدمين حتى يوافق المدير على الطلب.
+class PharmacyChange {
+  const PharmacyChange({required this.type, this.data, this.requestedAt});
+
+  final ChangeType type;
+
+  /// البيانات الجديدة المقترحة (لطلب التعديل فقط).
+  final Map<String, dynamic>? data;
+  final DateTime? requestedAt;
+
+  static PharmacyChange? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final m = Map<String, dynamic>.from(raw);
+    return PharmacyChange(
+      type: ChangeType.fromValue(m['type'] as String?),
+      data: m['data'] is Map ? Map<String, dynamic>.from(m['data']) : null,
+      requestedAt: (m['requestedAt'] as Timestamp?)?.toDate(),
+    );
+  }
 }
 
 /// كيان الصيدليات (Pharmacies) — مجموعة `pharmacies/{pharmacyId}`.
 ///
 /// علاقة «يدير» واحد إلى متعدد: الصيدلي الواحد قد يدير أكثر من صيدلية،
 /// وكل صيدلية يملكها صيدلي واحد يحدده الحقل [ownerId].
-/// علاقة «يراجع»: مدير النظام يقبل الصيدلية أو يرفضها ([status]).
+/// علاقة «يراجع»: مدير النظام يقبل تسجيل الصيدلية أو يرفضه ([status])،
+/// ويوافق على طلبات تعديلها أو حذفها ([pendingChange]).
 class Pharmacy {
   const Pharmacy({
     required this.pharmacyId,
@@ -34,8 +54,10 @@ class Pharmacy {
     required this.longitude,
     this.address,
     this.phone,
-    this.status = PharmacyStatus.pending,
+    this.status = ReviewStatus.pending,
     this.rejectReason,
+    this.pendingChange,
+    this.changeRejectReason,
     this.reviewedBy,
     this.reviewedAt,
     this.createdAt,
@@ -49,18 +71,25 @@ class Pharmacy {
   final String? phone;
   final double latitude;
   final double longitude;
-  final PharmacyStatus status;
+  final ReviewStatus status;
 
-  /// سبب الرفض الذي كتبه المدير (يظهر للصيدلي).
+  /// سبب رفض تسجيل الصيدلية (يظهر للصيدلي).
   final String? rejectReason;
 
-  /// معرّف المدير الذي راجع الطلب.
+  /// طلب تعديل أو حذف ينتظر موافقة المدير.
+  final PharmacyChange? pendingChange;
+
+  /// سبب رفض آخر طلب تعديل أو حذف.
+  final String? changeRejectReason;
+
+  /// معرّف المدير الذي راجع آخر طلب.
   final String? reviewedBy;
   final DateTime? reviewedAt;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
-  bool get isApproved => status == PharmacyStatus.approved;
+  bool get isApproved => status == ReviewStatus.approved;
+  bool get hasPendingChange => pendingChange != null;
 
   factory Pharmacy.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     final d = doc.data() ?? const {};
@@ -72,8 +101,10 @@ class Pharmacy {
       phone: d['phone'] as String?,
       latitude: (d['latitude'] as num?)?.toDouble() ?? 0,
       longitude: (d['longitude'] as num?)?.toDouble() ?? 0,
-      status: PharmacyStatus.fromValue(d['status'] as String?),
+      status: ReviewStatus.fromValue(d['status'] as String?),
       rejectReason: d['rejectReason'] as String?,
+      pendingChange: PharmacyChange.fromMap(d['pendingChange']),
+      changeRejectReason: d['changeRejectReason'] as String?,
       reviewedBy: d['reviewedBy'] as String?,
       reviewedAt: (d['reviewedAt'] as Timestamp?)?.toDate(),
       createdAt: (d['createdAt'] as Timestamp?)?.toDate(),
@@ -91,22 +122,29 @@ class Pharmacy {
     longitude: longitude,
     status: status,
     rejectReason: rejectReason,
+    pendingChange: pendingChange,
+    changeRejectReason: changeRejectReason,
     reviewedBy: reviewedBy,
     reviewedAt: reviewedAt,
     createdAt: createdAt,
     updatedAt: updatedAt,
   );
 
-  /// بيانات الصيدلية التي يكتبها الصيدلي (التسجيل والتعديل).
-  /// لا تتضمن حقول المراجعة؛ يكتبها المدير وحده.
-  Map<String, dynamic> toOwnerMap() => {
-    'pharmacyId': pharmacyId,
-    'ownerId': ownerId,
+  /// الحقول التي يحددها الصيدلي (الاسم والعنوان والهاتف والموقع).
+  Map<String, dynamic> editableFields() => {
     'pharmacyName': pharmacyName.trim(),
     'address': _nullIfEmpty(address),
     'phone': _nullIfEmpty(phone),
     'latitude': latitude,
     'longitude': longitude,
+  };
+
+  /// بيانات الصيدلية التي يكتبها الصيدلي مباشرة (التسجيل، أو تعديل صيدلية
+  /// لم تُقبل بعد). لا تتضمن حقول المراجعة؛ يكتبها المدير وحده.
+  Map<String, dynamic> toOwnerMap() => {
+    'pharmacyId': pharmacyId,
+    'ownerId': ownerId,
+    ...editableFields(),
     'updatedAt': FieldValue.serverTimestamp(),
   };
 

@@ -68,6 +68,7 @@ class MedicineRepository {
     required String pharmaceuticalForm,
     required double price,
     required int quantity,
+    required DateTime expiryDate,
   }) => Net.guard(() async {
     final medicine = await _findOrCreate(
       tradeName: tradeName,
@@ -84,8 +85,10 @@ class MedicineRepository {
             pharmacyId: pharmacyId,
             price: price,
             quantity: quantity,
+            expiryDate: expiryDate,
           ).toMap(),
         );
+    await _history(id).add(_historyEntry('add', price, quantity, expiryDate));
     return medicine;
   });
 
@@ -131,18 +134,44 @@ class MedicineRepository {
         ];
       });
 
-  /// تسلسل تعديل دواء: تعديل السعر والكمية وحفظ سجل التوفر في availability.
+  /// سجلّ تعديلات الدواء في الصيدلية (كل تعديل سجل جديد).
+  CollectionReference<Map<String, dynamic>> _history(String availabilityId) =>
+      _availability.doc(availabilityId).collection('history');
+
+  Map<String, dynamic> _historyEntry(
+    String action,
+    double price,
+    int quantity,
+    DateTime expiryDate,
+  ) => {
+    'action': action,
+    'price': price,
+    'quantity': quantity,
+    'expiryDate': Timestamp.fromDate(expiryDate),
+    'changedAt': FieldValue.serverTimestamp(),
+  };
+
+  /// تسلسل تعديل دواء: تعديل السعر والكمية وتاريخ الصلاحية وحفظها في سجل
+  /// التوفر، مع حفظ التعديل سجلاً جديداً في history.
   Future<void> updateStock({
     required String availabilityId,
     required double price,
     required int quantity,
-  }) => Net.guard(
-    () => _availability.doc(availabilityId).update({
-      'price': price,
-      'quantity': quantity,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }),
-  );
+    required DateTime expiryDate,
+  }) => Net.guard(() async {
+    final batch = _db.batch()
+      ..update(_availability.doc(availabilityId), {
+        'price': price,
+        'quantity': quantity,
+        'expiryDate': Timestamp.fromDate(expiryDate),
+        'updatedAt': FieldValue.serverTimestamp(),
+      })
+      ..set(
+        _history(availabilityId).doc(),
+        _historyEntry('update', price, quantity, expiryDate),
+      );
+    await batch.commit();
+  });
 
   /// تسلسل حذف دواء: حذف سجل توفر الدواء المرتبط بالصيدلية من availability
   /// (يبقى سجل الدواء العام في medicines لأنه قد يكون لدى صيدليات أخرى).
