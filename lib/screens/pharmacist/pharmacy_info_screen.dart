@@ -449,18 +449,21 @@ class _PharmacyInfoScreenState extends State<PharmacyInfoScreen> {
                       ),
                       const SizedBox(height: 10),
                     ],
-                    _actionButton('تسجيل', () => _save(isNew: true)),
-                    const SizedBox(height: 10),
-                    _actionButton(
-                      'تعديل',
-                      canChange ? () => _save(isNew: false) : null,
-                    ),
-                    const SizedBox(height: 10),
-                    _actionButton(
-                      'حذف',
-                      canChange ? _delete : null,
-                      color: AppColors.danger,
-                    ),
+                    // إضافة صيدلية: تسجيل فقط. بيانات صيدلية موجودة: تعديل وحذف.
+                    if (!hasPharmacy)
+                      _actionButton('تسجيل', () => _save(isNew: true))
+                    else ...[
+                      _actionButton(
+                        'تعديل',
+                        canChange ? () => _save(isNew: false) : null,
+                      ),
+                      const SizedBox(height: 10),
+                      _actionButton(
+                        'حذف',
+                        canChange ? _delete : null,
+                        color: AppColors.danger,
+                      ),
+                    ],
                     const SizedBox(height: 10),
                     Center(
                       child: OutlinedButton.icon(
