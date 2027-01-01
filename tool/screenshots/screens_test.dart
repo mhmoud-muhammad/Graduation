@@ -13,7 +13,11 @@ import 'package:dawai/models/search_models.dart';
 import 'package:dawai/screens/admin/accounts_screen.dart';
 import 'package:dawai/screens/admin/admin_dashboard_screen.dart';
 import 'package:dawai/screens/admin/pharmacy_review_screen.dart';
+import 'package:dawai/screens/auth/auth_gate.dart';
 import 'package:dawai/screens/auth/login_screen.dart';
+import 'package:dawai/screens/auth/logout.dart';
+import 'package:dawai/screens/user/search_flow.dart';
+import 'package:dawai/services/search_service.dart';
 import 'package:dawai/screens/auth/register_screen.dart';
 import 'package:dawai/screens/user/home_screen.dart';
 import 'package:dawai/screens/user/image_search_screen.dart';
@@ -195,6 +199,7 @@ void main() {
     String name,
     Widget screen, {
     Future<void> Function(WidgetTester)? before,
+    bool settle = true,
   }) async {
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 2.75;
@@ -208,6 +213,19 @@ void main() {
     }
     addTearDown(tester.view.reset);
     await tester.pumpWidget(_app(screen));
+    if (!settle) {
+      await tester.runAsync(() async {
+        for (final e in find.byType(Image).evaluate()) {
+          await precacheImage((e.widget as Image).image, e);
+        }
+      });
+      await tester.pump(const Duration(milliseconds: 300));
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('out/$name.png'),
+      );
+      return;
+    }
     await tester.pumpAndSettle();
     await tester.runAsync(() async {
       for (final e in find.byType(Image).evaluate()) {
@@ -568,6 +586,178 @@ void main() {
         pharmaciesSource: Stream.value(_pharmacies),
         ownersSource: {for (final u in _users) u.userId: u},
       ),
+    ),
+  );
+
+  // حالات ورسائل إضافية.
+  Future<void> Function(WidgetTester) dialog(
+    void Function(BuildContext) open,
+  ) => (t) async {
+    open(t.element(find.byType(Scaffold).first));
+    await t.pumpAndSettle();
+  };
+  PharmacyOffer noLoc(PharmacyOffer o, {String? phone}) =>
+      PharmacyOffer(pharmacy: o.pharmacy, availability: o.availability);
+  const panadol = Medicine(
+    medicineId: '1',
+    tradeName: 'Panadol',
+    scientificName: 'Paracetamol',
+    pharmaceuticalForm: 'أقراص',
+  );
+
+  testWidgets('27 splash', (t) async {
+    await shot(t, '27_splash', const AppSplash(), settle: false);
+  });
+  testWidgets(
+    '28 ask location',
+    (t) => shot(
+      t,
+      '28_ask_location_permission',
+      const TextSearchScreen(),
+      before: dialog((c) => askLocationPermission(c)),
+    ),
+  );
+  testWidgets(
+    '29 results no location',
+    (t) => shot(
+      t,
+      '29_search_results_location_denied',
+      SearchResultsScreen(
+        query: 'بنادول',
+        outcome: SearchOutcome(
+          sortedByDistance: false,
+          results: [
+            MedicineSearchResult(
+              medicine: panadol,
+              offers: [for (final o in offers) noLoc(o)],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  testWidgets(
+    '30 results not available now',
+    (t) => shot(
+      t,
+      '30_search_results_not_available',
+      SearchResultsScreen(
+        query: 'بنادول',
+        outcome: const SearchOutcome(
+          sortedByDistance: true,
+          results: [MedicineSearchResult(medicine: panadol, offers: [])],
+        ),
+      ),
+    ),
+  );
+  testWidgets(
+    '31 results several medicines',
+    (t) => shot(
+      t,
+      '31_search_results_several_medicines',
+      SearchResultsScreen(
+        query: 'para',
+        outcome: SearchOutcome(
+          sortedByDistance: true,
+          results: [
+            MedicineSearchResult(medicine: panadol, offers: offers),
+            const MedicineSearchResult(
+              medicine: Medicine(
+                medicineId: '2',
+                tradeName: 'Adol',
+                scientificName: 'Paracetamol',
+                pharmaceuticalForm: 'شراب',
+              ),
+              offers: [],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  testWidgets(
+    '32 text not found',
+    (t) => shot(
+      t,
+      '32_text_search_not_found',
+      TextSearchScreen(searchSource: (_) async => const RawSearch([], [], {})),
+      before: (t) async {
+        await t.enterText(find.byType(TextField).first, 'دواء غير موجود');
+        await t.tap(find.text('بحث'));
+        await t.pumpAndSettle();
+      },
+    ),
+  );
+  testWidgets(
+    '33 map details',
+    (t) => shot(
+      t,
+      '33_map_pharmacy_details',
+      MapScreen(title: 'Panadol', offers: offers, focus: offers.first),
+      before: (t) async {
+        await t.tap(find.text('تفاصيل'));
+        await t.pumpAndSettle();
+      },
+    ),
+  );
+  testWidgets(
+    '34 logout confirm',
+    (t) => shot(
+      t,
+      '34_logout_confirm',
+      const HomeScreen(user: user),
+      before: dialog((c) => confirmAndSignOut(c)),
+    ),
+  );
+  testWidgets(
+    '35 deleted account',
+    (t) => shot(t, '35_account_deleted', const DeletedAccountView()),
+  );
+  testWidgets(
+    '36 delete pharmacy confirm',
+    (t) => shot(
+      t,
+      '36_pharmacy_delete_confirm',
+      PharmacyInfoScreen(
+        owner: _pharmacist,
+        pharmacy: _ph('p', 'صيدلية الشفاء', ReviewStatus.approved),
+      ),
+      before: (t) async {
+        await t.drag(find.byType(Scrollable).first, const Offset(0, -900));
+        await t.pumpAndSettle();
+        await t.tap(find.text('حذف'));
+        await t.pumpAndSettle();
+      },
+    ),
+  );
+  testWidgets(
+    '37 reject reason',
+    (t) => shot(
+      t,
+      '37_admin_reject_reason',
+      PharmacyReviewScreen(
+        admin: _admin,
+        list: PharmacyList.pending,
+        pharmaciesSource: Stream.value(_pharmacies),
+        ownersSource: {for (final u in _users) u.userId: u},
+      ),
+      before: dialog((c) => askReason(c, 'رفض «صيدلية الشفاء»')),
+    ),
+  );
+  testWidgets(
+    '38 delete account confirm',
+    (t) => shot(
+      t,
+      '38_admin_delete_account_confirm',
+      AccountsScreen(
+        admin: _admin,
+        mode: AccountsMode.manage,
+        usersSource: Stream.value(_users),
+      ),
+      before: (t) async {
+        await t.tap(find.text('حذف الحساب').first);
+        await t.pumpAndSettle();
+      },
     ),
   );
 }

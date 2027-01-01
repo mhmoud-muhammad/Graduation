@@ -23,7 +23,7 @@ class AuthGate extends StatelessWidget {
       stream: s.auth.authStateChanges(),
       builder: (context, authSnap) {
         if (authSnap.connectionState == ConnectionState.waiting) {
-          return const _Splash();
+          return const AppSplash();
         }
         final user = authSnap.data;
         if (user == null) return const LoginScreen();
@@ -62,25 +62,36 @@ class _MissingProfile extends StatelessWidget {
     return FutureBuilder<bool>(
       future: Services.I.users.isDeleted(uid),
       builder: (context, snap) {
-        if (snap.data != true) return const _Splash(showSignOut: true);
-        return Scaffold(
-          body: EmptyState(
-            icon: Icons.person_off_outlined,
-            title: 'الحساب محذوف',
-            message: Msg.accountDeleted,
-            action: OutlinedButton(
-              onPressed: Services.I.auth.signOut,
-              child: const Text('تسجيل الخروج'),
-            ),
-          ),
-        );
+        if (snap.data != true) return const AppSplash(showSignOut: true);
+        return const DeletedAccountView();
       },
     );
   }
 }
 
-class _Splash extends StatelessWidget {
-  const _Splash({this.showSignOut = false});
+/// شاشة «الحساب محذوف» لمن حذف المدير حسابه.
+class DeletedAccountView extends StatelessWidget {
+  const DeletedAccountView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: EmptyState(
+        icon: Icons.person_off_outlined,
+        title: 'الحساب محذوف',
+        message: Msg.accountDeleted,
+        action: OutlinedButton(
+          onPressed: () => Services.I.auth.signOut(),
+          child: const Text('تسجيل الخروج'),
+        ),
+      ),
+    );
+  }
+}
+
+/// شاشة البداية أثناء تحميل الحساب.
+class AppSplash extends StatelessWidget {
+  const AppSplash({super.key, this.showSignOut = false});
   final bool showSignOut;
 
   @override
@@ -97,7 +108,7 @@ class _Splash extends StatelessWidget {
               if (showSignOut) ...[
                 const SizedBox(height: 24),
                 TextButton(
-                  onPressed: Services.I.auth.signOut,
+                  onPressed: () => Services.I.auth.signOut(),
                   child: const Text('تسجيل الخروج'),
                 ),
               ],
@@ -121,7 +132,7 @@ class _ProfileError extends StatelessWidget {
         title: 'تعذر تحميل بيانات الحساب',
         message: message,
         action: OutlinedButton(
-          onPressed: Services.I.auth.signOut,
+          onPressed: () => Services.I.auth.signOut(),
           child: const Text('تسجيل الخروج'),
         ),
       ),

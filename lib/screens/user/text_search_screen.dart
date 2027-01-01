@@ -9,8 +9,11 @@ import 'search_flow.dart';
 
 /// واجهة البحث بالكتابة (FR-04).
 class TextSearchScreen extends StatefulWidget {
-  const TextSearchScreen({super.key, this.initialQuery});
+  const TextSearchScreen({super.key, this.initialQuery, this.searchSource});
   final String? initialQuery;
+
+  /// مصدر بحث بديل للاختبار وصور الشاشات (الافتراضي Firestore).
+  final Future<RawSearch> Function(String query)? searchSource;
 
   @override
   State<TextSearchScreen> createState() => _TextSearchScreenState();
@@ -57,7 +60,8 @@ class _TextSearchScreenState extends State<TextSearchScreen> {
     RawSearch? raw;
     await runWithRetry(
       context,
-      () async => raw = await Services.I.search.findByText(q),
+      () async =>
+          raw = await (widget.searchSource ?? Services.I.search.findByText)(q),
       networkMessage: Msg.searchNetwork,
       errorTitle: 'تعذر البحث',
     );
