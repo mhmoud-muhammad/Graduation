@@ -2,8 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// كيان توفر الأدوية (MedicineAvailability) — مجموعة `availability`.
 ///
-/// حلقة الوصل بين الدواء والصيدلية: السعر والكمية وتاريخ الإنتاج وتاريخ
-/// انتهاء الصلاحية وتاريخ
+/// حلقة الوصل بين الدواء والصيدلية: السعر والكمية وتاريخ الصلاحية وتاريخ
 /// آخر تحديث. كل تعديل يُحفظ أيضاً سجلاً جديداً في المجموعة الفرعية
 /// `availability/{id}/history`.
 /// معرّف السجل = `{pharmacyId}_{medicineId}` (سجل واحد لكل دواء في كل صيدلية).
@@ -14,7 +13,6 @@ class Availability {
     required this.pharmacyId,
     required this.price,
     required this.quantity,
-    this.productionDate,
     this.expiryDate,
     this.updatedAt,
   });
@@ -24,9 +22,6 @@ class Availability {
   final String pharmacyId;
   final double price;
   final int quantity;
-
-  /// تاريخ إنتاج الدواء (null للسجلات القديمة).
-  final DateTime? productionDate;
 
   /// تاريخ انتهاء صلاحية الدواء (null للسجلات القديمة قبل إضافة الحقل).
   final DateTime? expiryDate;
@@ -65,7 +60,6 @@ class Availability {
       pharmacyId: (d['pharmacyId'] as String?) ?? '',
       price: (d['price'] as num?)?.toDouble() ?? 0,
       quantity: (d['quantity'] as num?)?.toInt() ?? 0,
-      productionDate: (d['productionDate'] as Timestamp?)?.toDate(),
       expiryDate: (d['expiryDate'] as Timestamp?)?.toDate(),
       updatedAt: (d['updatedAt'] as Timestamp?)?.toDate(),
     );
@@ -77,8 +71,6 @@ class Availability {
     'pharmacyId': pharmacyId,
     'price': price,
     'quantity': quantity,
-    if (productionDate != null)
-      'productionDate': Timestamp.fromDate(productionDate!),
     if (expiryDate != null) 'expiryDate': Timestamp.fromDate(expiryDate!),
     'updatedAt': FieldValue.serverTimestamp(),
   };

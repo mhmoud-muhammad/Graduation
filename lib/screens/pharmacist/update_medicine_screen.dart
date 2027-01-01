@@ -9,11 +9,11 @@ import '../../models/pharmacy.dart';
 import '../../models/search_models.dart';
 import '../../services/services.dart';
 import '../../widgets/common.dart';
-import '../../widgets/medicine_dates_field.dart';
+import '../../widgets/expiry_date_field.dart';
 
 /// واجهة تحديث بيانات الأدوية (FR-10, FR-11): يُدخل الصيدلي اسم الدواء
 /// فيتحقق النظام من وجوده في قائمة الصيدلية، ثم يعدّل السعر والكمية وتاريخ
-/// الإنتاج والانتهاء (ويُحفظ كل تعديل سجلاً جديداً) أو يحذفه.
+/// الصلاحية (ويُحفظ كل تعديل سجلاً جديداً) أو يحذفه.
 class UpdateMedicineScreen extends StatefulWidget {
   const UpdateMedicineScreen({super.key, required this.pharmacy, this.initial});
 
@@ -33,7 +33,6 @@ class _UpdateMedicineScreenState extends State<UpdateMedicineScreen> {
   final _quantity = TextEditingController();
   List<StockItem> _matches = const [];
   StockItem? _item;
-  DateTime? _production;
   DateTime? _expiry;
   bool _searching = false;
   bool _saving = false;
@@ -59,7 +58,6 @@ class _UpdateMedicineScreenState extends State<UpdateMedicineScreen> {
   void _select(StockItem item) {
     setState(() {
       _item = item;
-      _production = item.availability.productionDate;
       _expiry = item.availability.expiryDate;
       _matches = const [];
       _price.text = _trim(item.availability.price);
@@ -127,7 +125,6 @@ class _UpdateMedicineScreenState extends State<UpdateMedicineScreen> {
         availabilityId: item.availability.availabilityId,
         price: price,
         quantity: qty,
-        productionDate: _production!,
         expiryDate: _expiry!,
       ),
       networkMessage: Msg.operationNetwork,
@@ -345,15 +342,11 @@ class _UpdateMedicineScreenState extends State<UpdateMedicineScreen> {
           const SizedBox(height: 14),
           _Section(
             icon: Icons.event,
-            title: 'تاريخ الإنتاج والانتهاء',
-            child: MedicineDatesField(
+            title: 'تعديل تاريخ الصلاحية',
+            child: ExpiryDateField(
               key: ValueKey(item.availability.availabilityId),
-              initialProduction: item.availability.productionDate,
-              initialExpiry: item.availability.expiryDate,
-              onChanged: (p, e) {
-                _production = p;
-                _expiry = e;
-              },
+              initialValue: item.availability.expiryDate,
+              onChanged: (d) => _expiry = d,
             ),
           ),
           const SizedBox(height: 22),

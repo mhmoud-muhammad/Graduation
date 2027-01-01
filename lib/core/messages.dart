@@ -53,7 +53,7 @@ abstract final class Msg {
   static const updateInvalid =
       'البيانات غير صحيحة، الرجاء مراجعة المدخلات والمحاولة مجدداً';
   static const updateSuccess =
-      'تم حفظ التعديل (السعر والكمية وتاريخ الإنتاج والانتهاء) في سجل جديد';
+      'تم حفظ التعديل (السعر والكمية وتاريخ الصلاحية) في سجل جديد';
   static const deleteNotFound = 'هذا الدواء غير موجود لذا لا يمكن حذفه';
   static const deleteConfirm = 'هل تريد حذف هذا الدواء من قائمة الصيدلية؟';
   static const deleteSuccess = 'تم حذف الدواء من قائمة الأدوية';
@@ -102,9 +102,5 @@ abstract final class Msg {
       ' وتُحذف معه كل صيدلياته وأدويتها.';
   static const accountDeletedDone = 'تم حذف الحساب';
   static const needExpiry = 'حدد تاريخ انتهاء الصلاحية';
-  static const needProduction = 'حدد تاريخ الإنتاج';
-  static const productionInFuture = 'تاريخ الإنتاج لا يمكن أن يكون بعد اليوم';
-  static const expiryBeforeProduction =
-      'تاريخ انتهاء الصلاحية يجب أن يكون بعد تاريخ الإنتاج';
   static const expiredWarning = 'تاريخ الصلاحية منتهٍ، لن يظهر الدواء في البحث';
 }

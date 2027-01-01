@@ -21,23 +21,4 @@ abstract final class Fmt {
       ? ''
       : '${d.year}/${d.month.toString().padLeft(2, '0')}/'
             '${d.day.toString().padLeft(2, '0')}';
-
-  static const _months = [
-    'يناير',
-    'فبراير',
-    'مارس',
-    'أبريل',
-    'مايو',
-    'يونيو',
-    'يوليو',
-    'أغسطس',
-    'سبتمبر',
-    'أكتوبر',
-    'نوفمبر',
-    'ديسمبر',
-  ];
-
-  /// التاريخ كاملاً: اليوم والشهر والسنة، مثل «5 مارس 2027 (2027/03/05)».
-  static String dayLong(DateTime d) =>
-      '${d.day} ${_months[d.month - 1]} ${d.year}  (${day(d)})';
 }
