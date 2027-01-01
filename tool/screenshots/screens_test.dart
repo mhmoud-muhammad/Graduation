@@ -13,7 +13,13 @@ import 'package:dawai/models/search_models.dart';
 import 'package:dawai/screens/admin/accounts_screen.dart';
 import 'package:dawai/screens/admin/admin_dashboard_screen.dart';
 import 'package:dawai/screens/admin/pharmacy_review_screen.dart';
+import 'package:dawai/screens/auth/login_screen.dart';
 import 'package:dawai/screens/auth/register_screen.dart';
+import 'package:dawai/screens/user/home_screen.dart';
+import 'package:dawai/screens/user/image_search_screen.dart';
+import 'package:dawai/screens/user/map_screen.dart';
+import 'package:dawai/screens/user/search_results_screen.dart';
+import 'package:dawai/screens/user/text_search_screen.dart';
 import 'package:dawai/screens/pharmacist/account_status_screen.dart';
 import 'package:dawai/screens/pharmacist/add_medicine_screen.dart';
 import 'package:dawai/screens/pharmacist/dashboard_screen.dart';
@@ -405,6 +411,163 @@ void main() {
       t,
       '14_pharmacy_info_new',
       const PharmacyInfoScreen(owner: _pharmacist),
+    ),
+  );
+
+  // بقية شاشات التطبيق (المستخدم وتسجيل الدخول والحالات الأخرى).
+  PharmacyOffer offer(
+    String id,
+    String name,
+    double price,
+    int qty,
+    double km,
+  ) => PharmacyOffer(
+    pharmacy: _ph(id, name, ReviewStatus.approved),
+    availability: Availability(
+      availabilityId: '${id}_1',
+      medicineId: '1',
+      pharmacyId: id,
+      price: price,
+      quantity: qty,
+      expiryDate: now.add(const Duration(days: 300)),
+      updatedAt: now.subtract(const Duration(hours: 3)),
+    ),
+    distanceKm: km,
+  );
+  final offers = [
+    offer('a', 'صيدلية الشفاء', 15, 40, 0.8),
+    offer('b', 'صيدلية النيل', 17, 12, 1.6),
+    offer('c', 'صيدلية الأمل', 14, 5, 3.2),
+  ];
+  const user = AppUser(
+    userId: 'u1',
+    name: 'محمد الطيب',
+    email: 'mohamed@dawai.app',
+    phone: '0991234567',
+    userType: UserType.user,
+  );
+
+  testWidgets('15 login', (t) => shot(t, '15_login', const LoginScreen()));
+  testWidgets(
+    '16 register user',
+    (t) => shot(t, '16_register_user', const RegisterScreen()),
+  );
+  testWidgets(
+    '17 home',
+    (t) => shot(t, '17_user_home', const HomeScreen(user: user)),
+  );
+  testWidgets(
+    '18 home drawer',
+    (t) => shot(
+      t,
+      '18_user_drawer',
+      const HomeScreen(user: user),
+      before: (t) async {
+        final s = t.state<ScaffoldState>(find.byType(Scaffold).first);
+        s.hasDrawer ? s.openDrawer() : s.openEndDrawer();
+        await t.pumpAndSettle();
+      },
+    ),
+  );
+  testWidgets(
+    '19 text search',
+    (t) => shot(
+      t,
+      '19_text_search',
+      const TextSearchScreen(),
+      before: (t) async {
+        await t.enterText(find.byType(TextField).first, 'بنادول');
+        await t.pump();
+      },
+    ),
+  );
+  testWidgets(
+    '20 image search',
+    (t) => shot(t, '20_image_search', const ImageSearchScreen()),
+  );
+  final outcome = SearchOutcome(
+    sortedByDistance: true,
+    results: [
+      MedicineSearchResult(
+        medicine: const Medicine(
+          medicineId: '1',
+          tradeName: 'Panadol',
+          scientificName: 'Paracetamol',
+          pharmaceuticalForm: 'أقراص',
+        ),
+        offers: offers,
+      ),
+    ],
+  );
+  testWidgets(
+    '21 results',
+    (t) => shot(
+      t,
+      '21_search_results',
+      SearchResultsScreen(outcome: outcome, query: 'بنادول'),
+    ),
+  );
+  testWidgets(
+    '22 map',
+    (t) => shot(
+      t,
+      '22_map',
+      MapScreen(title: 'Panadol', offers: offers, focus: offers.first),
+    ),
+  );
+  testWidgets(
+    '23 pharmacist dashboard approved',
+    (t) => shot(
+      t,
+      '23_pharmacist_dashboard',
+      PharmacistDashboard(
+        user: _pharmacist,
+        pharmaciesSource: Stream.value([approvedPharmacy]),
+      ),
+    ),
+  );
+  testWidgets(
+    '24 account rejected',
+    (t) => shot(
+      t,
+      '24_pharmacist_account_rejected',
+      const AccountStatusScreen(
+        user: AppUser(
+          userId: 'ph',
+          name: 'أحمد محمد علي',
+          email: 'ahmed@dawai.app',
+          userType: UserType.pharmacist,
+          licenseNumber: 'SD-PH-2045',
+          accountStatus: ReviewStatus.rejected,
+          rejectReason: 'رقم الترخيص غير صحيح',
+        ),
+      ),
+    ),
+  );
+  testWidgets(
+    '25 approved pharmacies',
+    (t) => shot(
+      t,
+      '25_admin_approved_pharmacies',
+      PharmacyReviewScreen(
+        admin: _admin,
+        list: PharmacyList.approved,
+        pharmaciesSource: Stream.value(_pharmacies),
+        ownersSource: {for (final u in _users) u.userId: u},
+      ),
+    ),
+  );
+  testWidgets(
+    '26 rejected pharmacies',
+    (t) => shot(
+      t,
+      '26_admin_rejected_pharmacies',
+      PharmacyReviewScreen(
+        admin: _admin,
+        list: PharmacyList.rejected,
+        pharmaciesSource: Stream.value(_pharmacies),
+        ownersSource: {for (final u in _users) u.userId: u},
+      ),
     ),
   );
 }
